@@ -24,6 +24,12 @@ export async function refresh() {
     if (r.ok) S.agenda = r.d;
     else if (r.status == 401) return expirou();
   } else if (eu) {
+    // Barbeiro cadastrado com a página aberta aparece ao chegar na escolha.
+    if (S.step == 2) {
+      const r = await api("GET", "barbeiros");
+      if (trocou()) return;
+      if (r.ok) S.barbeiros = r.d;
+    }
     const s = S.sel;
     if (s.b && s.d) {
       const r = await api("GET", `horarios?barbeiro=${s.b}&data=${s.d}`);
