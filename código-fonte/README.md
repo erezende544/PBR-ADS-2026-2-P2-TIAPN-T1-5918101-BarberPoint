@@ -93,6 +93,7 @@ barbearia (`TAXA`), expediente por barbeiro, duração por serviço e nome de qu
 ## API (resumo)
 Abertas: `GET /api/servicos`, `/api/barbeiros`, `/api/horarios?barbeiro=&data=` · `POST /api/cliente` (criar conta),
 `/api/cadastro` (barbeiro), `/api/login`, `/api/logout` · `GET /api/me`.
+O login recebe `papel` (`cliente` ou `barbeiro`) e recusa conta do outro tipo.
 Cliente: `GET /api/meus` · `POST /api/agendamentos`, `/api/agendamentos/<codigo>/cancelar`, `/api/espera` ·
 `DELETE /api/espera/<id>`.
 Barbeiro: `GET /api/agenda?data=` · `POST /api/agendamentos/<codigo>/acao`.
