@@ -193,7 +193,7 @@ def criar_agendamento(c, d, quem):
     """Grava o agendamento e os serviços na mesma transação. Devolve (id, código)."""
     v = validar_reserva(c, d)
     cliente, cadastrado = cliente_por_telefone(c, v["nome"], v["tel"], quem)
-    atendido = v["atendido"] or (v["nome"] if v["nome"] != cadastrado else None)
+    atendido = v["atendido"] or (v["nome"] if v["nome"].casefold() != cadastrado.casefold() else None)
     for _ in range(5):
         codigo = "".join(secrets.choice(ALFA) for _ in range(8))
         try:
@@ -220,7 +220,7 @@ def criar_agendamento(c, d, quem):
 def entrar_na_lista(c, d, quem):
     v = validar_reserva(c, d)
     cliente, cadastrado = cliente_por_telefone(c, v["nome"], v["tel"], quem)
-    atendido = v["atendido"] or (v["nome"] if v["nome"] != cadastrado else None)
+    atendido = v["atendido"] or (v["nome"] if v["nome"].casefold() != cadastrado.casefold() else None)
     eid = um(c, """INSERT INTO tb_lista_espera (id_cliente, id_barbeiro, id_forma_pagamento, dt_hr_desejada,
                    nm_atendido, vl_troco_para, cd_login_movimentacao, ip_movimentacao)
                    VALUES (%s, %s, %s, %s::timestamp AT TIME ZONE %s, %s, %s, %s, %s) RETURNING id""",
