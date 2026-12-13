@@ -15,7 +15,9 @@ if len(senha) < 6 or senha != getpass.getpass("Repita a senha: "):
     sys.exit("Senha curta ou diferente da repetição. Nada foi alterado.")
 salt = secrets.token_hex(16)
 with conectar() as c:
-    r = um(c, """UPDATE tb_usuario SET ds_senha_hash = %s, ds_salt = %s
+    r = um(c, """UPDATE tb_usuario SET ds_senha_hash = %s, ds_salt = %s, cd_login_movimentacao = 'definir_senha'
                   WHERE lower(ds_email) = %s AND id_barbeiro IS NOT NULL AND st_registro = 'ATIVO'
                   RETURNING id""", hash_senha(senha, salt), salt, email)
+    if r:    # troca de senha encerra as sessões abertas
+        c.execute("DELETE FROM tb_sessao WHERE id_usuario = %s", (r["id"],))
 print("Senha definida." if r else "Nenhum barbeiro ativo com esse e-mail.")

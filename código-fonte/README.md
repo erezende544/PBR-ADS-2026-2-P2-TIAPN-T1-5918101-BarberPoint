@@ -18,6 +18,8 @@ cancelamentos e faltas e demora no pagamento por falta de troco.
    - `DATABASE_URL`: a string de conexão em **Connect**, no painel do Supabase. Em rede só com IPv4, use a do
      *Session pooler*. O usuário precisa ser o dono das tabelas (`postgres`), porque o RLS bloqueia os demais.
    - `SHOP_ID`: um código à sua escolha, pedido no cadastro de barbeiro. Vazio desliga o cadastro.
+   - `SEGREDO_LISTA`: texto longo e aleatório que assina os ID da lista de espera. Sem ele, o servidor usa a
+     `DATABASE_URL`, e trocar a senha ou o modo de conexão invalida os ID já guardados nos navegadores.
 3. Instale a dependência e suba o servidor:
    ```bash
    pip install -r requirements.txt
