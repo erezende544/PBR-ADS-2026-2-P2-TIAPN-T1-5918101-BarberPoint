@@ -35,7 +35,8 @@ PORT = int(os.environ.get("PORT", "8000"))
 FUSO = "America/Sao_Paulo"
 HORAS = [f"{h:02d}:{m}" for h in range(9, 18) for m in ("00", "30")]
 ALFA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-SESSAO_HORAS = 8
+SESSAO_HORAS = 8                 # barbeiro
+SESSAO_CLIENTE_HORAS = 24 * 30
 MAX_ERROS, JANELA_SEGUNDOS = 5, 15 * 60      # tentativas erradas por IP antes de bloquear
 # Sem coluna de código na lista de espera, o ID público leva uma assinatura para não ser adivinhado.
 CHAVE_LISTA = hashlib.sha256(b"lista-de-espera|" + (os.environ.get("SEGREDO_LISTA") or DATABASE_URL).encode()).digest()
@@ -116,7 +117,7 @@ def id_da_lista(publico):
 
 def agendamento_dict(c, codigo):
     r = um(c, """
-        SELECT a.id, a.id_barbeiro, a.dc_situacao, a.nm_atendido, a.vl_troco_para,
+        SELECT a.id, a.id_cliente, a.id_barbeiro, a.dc_situacao, a.nm_atendido, a.vl_troco_para,
                to_char(a.dt_hr_inicio AT TIME ZONE %s, 'YYYY-MM-DD') AS data,
                to_char(a.dt_hr_inicio AT TIME ZONE %s, 'HH24:MI') AS hora,
                cl.nm_nome AS cliente, cl.nr_telefone AS telefone, b.nm_nome AS barbeiro,
@@ -132,7 +133,7 @@ def agendamento_dict(c, codigo):
     sv = todos(c, """SELECT s.id, s.nm_nome AS nome, x.vl_preco_cobrado AS preco FROM tb_agendamento_servico x
         JOIN tb_servico s ON s.id = x.id_servico
         WHERE x.id_agendamento = %s AND x.st_registro <> 'EXCLUIDO' ORDER BY s.id""", r["id"])
-    return {"id": r["id"], "codigo": codigo, "cliente": r["cliente"], "telefone": r["telefone"],
+    return {"id": r["id"], "codigo": codigo, "cliente_id": r["id_cliente"], "cliente": r["cliente"], "telefone": r["telefone"],
             "atendido": r["nm_atendido"], "barbeiro_id": r["id_barbeiro"], "barbeiro": r["barbeiro"],
             "data": r["data"], "hora": r["hora"], "status": SITUACOES[r["dc_situacao"]], "forma": r["forma"],
             "troco_para": r["vl_troco_para"], "pagamento": PAGAMENTOS[r["pagamento"]], "servicos": sv,
@@ -168,12 +169,8 @@ def horarios_do_dia(c, barbeiro_id, data):
 
 
 def validar_reserva(c, d):
-    nome = str(d.get("nome", "")).strip()
     atendido = str(d.get("atendido") or "").strip() or None
-    tel = re.sub(r"\D", "", str(d.get("telefone", "")))
-    if len(nome) < 2 or len(nome) > 60: raise Erro(400, "Informe seu nome.")
     if atendido and len(atendido) > 60: raise Erro(400, "Nome de quem será atendido muito longo.")
-    if len(tel) not in (10, 11): raise Erro(400, "Informe um telefone com DDD.")
     ids = sorted({int(i) for i in d.get("servicos", [])})
     servicos = todos(c, """SELECT id, vl_preco, nr_duracao_minutos FROM tb_servico
                             WHERE id = ANY(%s) AND st_registro = 'ATIVO' ORDER BY id""", ids)
@@ -198,24 +195,13 @@ def validar_reserva(c, d):
     if d.get("forma") != "Dinheiro": troco = None
     total = sum(s["vl_preco"] for s in servicos)
     if troco is not None and troco < total: raise Erro(400, "O valor para o troco precisa ser maior ou igual ao total.")
-    return {"nome": nome, "atendido": atendido, "tel": tel, "servicos": servicos, "forma_id": f["id"],
+    return {"atendido": atendido, "servicos": servicos, "forma_id": f["id"],
             "barbeiro_id": barb, "inicio": f"{data} {hora}", "data": dia, "hora": hora, "fim": fim, "troco": troco}
 
 
-def cliente_por_telefone(c, nome, tel, quem):
-    """Devolve (id, nome do cadastro). Não renomeia: quem sabe o telefone de outra pessoa não muda o cadastro."""
-    um(c, """INSERT INTO tb_cliente (nm_nome, nr_telefone, cd_login_movimentacao, ip_movimentacao)
-             VALUES (%s, %s, %s, %s) ON CONFLICT (nr_telefone) WHERE st_registro <> 'EXCLUIDO' DO NOTHING
-             RETURNING id""", nome, tel, *quem)
-    r = um(c, "SELECT id, nm_nome FROM tb_cliente WHERE nr_telefone = %s AND st_registro <> 'EXCLUIDO'", tel)
-    return r["id"], r["nm_nome"]
-
-
-def criar_agendamento(c, d, quem):
+def criar_agendamento(c, d, cliente, quem):
     """Grava o agendamento e os serviços na mesma transação. Devolve (id, código)."""
     v = validar_reserva(c, d)
-    cliente, cadastrado = cliente_por_telefone(c, v["nome"], v["tel"], quem)
-    atendido = v["atendido"] or (v["nome"] if v["nome"].casefold() != cadastrado.casefold() else None)
     for _ in range(5):
         codigo = "".join(secrets.choice(ALFA) for _ in range(8))
         try:
@@ -225,7 +211,7 @@ def criar_agendamento(c, d, quem):
                            dt_hr_inicio, nm_atendido, vl_troco_para, cd_login_movimentacao, ip_movimentacao)
                     VALUES (%s, %s, %s, %s, %s::timestamp AT TIME ZONE %s, %s, %s, %s, %s) RETURNING id""",
                     codigo, cliente, v["barbeiro_id"], v["forma_id"], v["inicio"], FUSO,
-                    atendido, v["troco"], *quem)["id"]
+                    v["atendido"], v["troco"], *quem)["id"]
                 for s in v["servicos"]:
                     c.execute("""INSERT INTO tb_agendamento_servico (id_agendamento, id_servico, vl_preco_cobrado,
                                  nr_duracao_minutos, cd_login_movimentacao, ip_movimentacao)
@@ -239,14 +225,12 @@ def criar_agendamento(c, d, quem):
     raise Erro(500, "Não foi possível gerar o código. Tente de novo.")
 
 
-def entrar_na_lista(c, d, quem):
+def entrar_na_lista(c, d, cliente, quem):
     v = validar_reserva(c, d)
-    cliente, cadastrado = cliente_por_telefone(c, v["nome"], v["tel"], quem)
-    atendido = v["atendido"] or (v["nome"] if v["nome"].casefold() != cadastrado.casefold() else None)
     eid = um(c, """INSERT INTO tb_lista_espera (id_cliente, id_barbeiro, id_forma_pagamento, dt_hr_desejada,
                    nm_atendido, vl_troco_para, cd_login_movimentacao, ip_movimentacao)
                    VALUES (%s, %s, %s, %s::timestamp AT TIME ZONE %s, %s, %s, %s, %s) RETURNING id""",
-             cliente, v["barbeiro_id"], v["forma_id"], v["inicio"], FUSO, atendido, v["troco"], *quem)["id"]
+             cliente, v["barbeiro_id"], v["forma_id"], v["inicio"], FUSO, v["atendido"], v["troco"], *quem)["id"]
     for s in v["servicos"]:
         c.execute("""INSERT INTO tb_lista_espera_servico (id_lista_espera, id_servico, cd_login_movimentacao,
                      ip_movimentacao) VALUES (%s, %s, %s, %s)""", (eid, s["id"], *quem))
@@ -256,7 +240,7 @@ def entrar_na_lista(c, d, quem):
 def espera_dict(c, eid, travar=False):
     """Entrada da lista que ainda está aguardando, ou None."""
     r = um(c, """
-        SELECT e.id, e.id_barbeiro, e.nm_atendido, e.vl_troco_para,
+        SELECT e.id, e.id_cliente, e.id_barbeiro, e.nm_atendido, e.vl_troco_para,
                to_char(e.dt_hr_desejada AT TIME ZONE %s, 'YYYY-MM-DD') AS data,
                to_char(e.dt_hr_desejada AT TIME ZONE %s, 'HH24:MI') AS hora,
                cl.nm_nome AS cliente, cl.nr_telefone AS telefone, f.nm_nome AS forma
@@ -272,14 +256,9 @@ def espera_dict(c, eid, travar=False):
         WHERE x.id_lista_espera = %s AND x.st_registro <> 'EXCLUIDO' ORDER BY s.id""", eid)
     fim = somar(r["hora"], sum(s["minutos"] for s in sv))
     ocupado = any(i < fim and r["hora"] < f for i, f in intervalos_ocupados(c, r["id_barbeiro"], r["data"]))
-    return {"id": id_publico(eid), "cliente": r["cliente"], "telefone": r["telefone"], "atendido": r["nm_atendido"],
+    return {"id": id_publico(eid), "cliente_id": r["id_cliente"], "cliente": r["cliente"], "telefone": r["telefone"], "atendido": r["nm_atendido"],
             "barbeiro_id": r["id_barbeiro"], "data": r["data"], "hora": r["hora"], "forma": r["forma"],
             "troco_para": r["vl_troco_para"], "servicos": sv, "livre": not ocupado}
-
-
-def sem_contato(d):
-    """Rotas abertas não devolvem o nome nem o telefone do cadastro."""
-    return {k: v for k, v in d.items() if k not in ("cliente", "telefone")}
 
 
 class H(BaseHTTPRequestHandler):
@@ -297,21 +276,28 @@ class H(BaseHTTPRequestHandler):
         ck = cookies.SimpleCookie(self.headers.get("Cookie", ""))
         return ck["bp_sess"].value if "bp_sess" in ck else ""
 
-    def barbeiro_logado(self, c):
-        return um(c, """SELECT b.id, b.nm_nome AS nome, u.ds_email AS email FROM tb_sessao s
-            JOIN tb_usuario u ON u.id = s.id_usuario JOIN tb_barbeiro b ON b.id = u.id_barbeiro
-            WHERE s.cd_token = %s AND s.dt_hr_expiracao > now() AND s.st_registro = 'ATIVO'
-              AND u.st_registro = 'ATIVO' AND b.st_registro = 'ATIVO'""", self.token())
+    def usuario_logado(self, c):
+        """Dono da sessão: `id` é o do cliente ou o do barbeiro, conforme o `papel`."""
+        return um(c, """SELECT COALESCE(b.id, cl.id) AS id, COALESCE(b.nm_nome, cl.nm_nome) AS nome,
+                   u.ds_email AS email, CASE WHEN b.id IS NULL THEN 'cliente' ELSE 'barbeiro' END AS papel,
+                   f.nm_nome AS forma
+              FROM tb_sessao s
+              JOIN tb_usuario u ON u.id = s.id_usuario
+              LEFT JOIN tb_barbeiro b ON b.id = u.id_barbeiro AND b.st_registro = 'ATIVO'
+              LEFT JOIN tb_cliente cl ON cl.id = u.id_cliente AND cl.st_registro = 'ATIVO'
+              LEFT JOIN tb_forma_pagamento f ON f.id = cl.id_forma_pagamento
+             WHERE s.cd_token = %s AND s.dt_hr_expiracao > now() AND s.st_registro = 'ATIVO'
+               AND u.st_registro = 'ATIVO' AND COALESCE(b.id, cl.id) IS NOT NULL""", self.token())
 
-    def exigir_barbeiro(self, c):
-        b = self.barbeiro_logado(c)
-        if not b: raise Erro(401, "Faça login como barbeiro.")
-        return b
+    def exigir(self, c, papel):
+        u = self.usuario_logado(c)
+        if not u or u["papel"] != papel: raise Erro(401, f"Faça login como {papel}.")
+        return u
 
     def quem(self, c):
         """Login e IP gravados na auditoria."""
-        b = self.barbeiro_logado(c)
-        return (b["email"][:100] if b else None, self.client_address[0][:45])
+        u = self.usuario_logado(c)
+        return (u["email"][:100] if u else None, self.client_address[0][:45])
 
     def tratar(self, metodo):
         u = urlparse(self.path); p = u.path; qs = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -337,65 +323,79 @@ class H(BaseHTTPRequestHandler):
         if m == "GET" and s == ["horarios"]:
             return 200, horarios_do_dia(c, int(qs.get("barbeiro", 0)), validar_data(qs.get("data", "")))
         if m == "POST" and s == ["agendamentos"]:
-            return 201, {"codigo": criar_agendamento(c, d, self.quem(c))[1]}
-        if s[0] == "agendamentos" and len(s) >= 2:
+            u = self.exigir(c, "cliente")
+            return 201, {"codigo": criar_agendamento(c, d, u["id"], self.quem(c))[1]}
+        if m == "POST" and s[0] == "agendamentos" and s[2:] in (["cancelar"], ["acao"]):
             cod = s[1].upper()
-            if m == "POST":
-                c.execute("SELECT 1 FROM tb_agendamento WHERE cd_agendamento = %s FOR UPDATE", (cod,))
+            u = self.exigir(c, "cliente" if s[2] == "cancelar" else "barbeiro")
+            c.execute("SELECT 1 FROM tb_agendamento WHERE cd_agendamento = %s FOR UPDATE", (cod,))
             a = agendamento_dict(c, cod)
-            if not a: raise Erro(404, "Código não encontrado.")
-            if m == "GET" and len(s) == 2: return 200, sem_contato(a)
-            if m == "POST" and s[2:] == ["cancelar"]:   # cliente cancela com o código
+            if s[2] == "cancelar":
+                # o de outro cliente responde como inexistente, para o código não confirmar nada
+                if not a or a["cliente_id"] != u["id"]: raise Erro(404, "Agendamento não encontrado.")
                 if a["status"] not in ("pendente", "confirmado"): raise Erro(400, "Este agendamento não pode ser cancelado.")
-                self.mudar_situacao(c, a, "CANCELADO", self.quem(c)); return 200, {"ok": True}
-            if m == "POST" and s[2:] == ["acao"]:       # ações do barbeiro
-                b = self.exigir_barbeiro(c)
-                if a["barbeiro_id"] != b["id"]: raise Erro(403, "Este agendamento é de outro barbeiro.")
-                self.acao(c, a, d.get("acao"), d.get("forma")); return 200, {"ok": True}
+                self.mudar_situacao(c, a, "CANCELADO", self.quem(c))
+            else:
+                if not a: raise Erro(404, "Agendamento não encontrado.")
+                if a["barbeiro_id"] != u["id"]: raise Erro(403, "Este agendamento é de outro barbeiro.")
+                self.acao(c, a, d.get("acao"), d.get("forma"))
+            return 200, {"ok": True}
         if m == "POST" and s == ["espera"]:
-            return 201, {"id": entrar_na_lista(c, d, self.quem(c))}
+            u = self.exigir(c, "cliente")
+            return 201, {"id": entrar_na_lista(c, d, u["id"], self.quem(c))}
         if s[0] == "espera" and len(s) >= 2:
+            u = self.usuario_logado(c)
+            if not u: raise Erro(401, "Faça login.")
             eid = id_da_lista(s[1])
-            e = espera_dict(c, eid, travar=m != "GET")
-            if not e: raise Erro(404, "Item não encontrado.")
-            if m == "GET": return 200, sem_contato(e)
+            e = espera_dict(c, eid, travar=True)
+            if not e or u["id"] != e["cliente_id" if u["papel"] == "cliente" else "barbeiro_id"]:
+                raise Erro(404, "Item não encontrado.")
             login, ip = self.quem(c)
-            if m == "DELETE":
+            if m == "DELETE" and u["papel"] == "cliente":
                 c.execute("""UPDATE tb_lista_espera SET dc_situacao = 'DESISTIU', cd_login_movimentacao = %s,
                              ip_movimentacao = %s WHERE id = %s""", (login, ip, eid))
                 return 200, {"ok": True}
             if m == "POST" and s[2:] == ["reservar"]:
                 aid, cod = criar_agendamento(c, {
-                    "nome": e["cliente"], "telefone": e["telefone"], "atendido": e["atendido"],
-                    "barbeiro_id": e["barbeiro_id"], "data": e["data"], "hora": e["hora"],
-                    "servicos": [x["id"] for x in e["servicos"]], "forma": e["forma"],
-                    "troco_para": e["troco_para"]}, (login, ip))
+                    "atendido": e["atendido"], "barbeiro_id": e["barbeiro_id"], "data": e["data"],
+                    "hora": e["hora"], "servicos": [x["id"] for x in e["servicos"]], "forma": e["forma"],
+                    "troco_para": e["troco_para"]}, e["cliente_id"], (login, ip))
                 c.execute("""UPDATE tb_lista_espera SET dc_situacao = 'ATENDIDA', id_agendamento = %s,
                              cd_login_movimentacao = %s, ip_movimentacao = %s WHERE id = %s""", (aid, login, ip, eid))
                 return 201, {"codigo": cod}
+        if m == "GET" and s == ["meus"]:
+            return 200, self.meus(c, self.exigir(c, "cliente")["id"])
+        if m == "POST" and s == ["cliente"]:
+            return self.cadastrar_cliente(c, d)
         if m == "POST" and s == ["cadastro"]:
             return self.cadastrar(c, d)
         if m == "POST" and s == ["login"]:
             chave = ("login", self.client_address[0])
             contar_tentativa(chave)
-            u = um(c, """SELECT u.id, u.ds_email, u.ds_senha_hash, u.ds_salt, b.id AS barbeiro_id, b.nm_nome AS nome
-                FROM tb_usuario u JOIN tb_barbeiro b ON b.id = u.id_barbeiro
-                WHERE lower(u.ds_email) = lower(%s) AND u.st_registro = 'ATIVO' AND b.st_registro = 'ATIVO'""",
-                str(d.get("email", "")).strip())
+            u = um(c, """SELECT u.id, u.ds_email, u.ds_senha_hash, u.ds_salt, COALESCE(b.id, cl.id) AS dono,
+                       COALESCE(b.nm_nome, cl.nm_nome) AS nome, f.nm_nome AS forma,
+                       CASE WHEN b.id IS NULL THEN 'cliente' ELSE 'barbeiro' END AS papel
+                  FROM tb_usuario u
+                  LEFT JOIN tb_barbeiro b ON b.id = u.id_barbeiro AND b.st_registro = 'ATIVO'
+                  LEFT JOIN tb_cliente cl ON cl.id = u.id_cliente AND cl.st_registro = 'ATIVO'
+                  LEFT JOIN tb_forma_pagamento f ON f.id = cl.id_forma_pagamento
+                 WHERE lower(u.ds_email) = lower(%s) AND u.st_registro = 'ATIVO'
+                   AND COALESCE(b.id, cl.id) IS NOT NULL""", str(d.get("email", "")).strip())
             if not u or not senha_confere(str(d.get("senha", "")), u): raise Erro(401, "E-mail ou senha incorretos.")
             tentativa_certa(chave)
-            return self.abrir_sessao(c, u["id"], u["barbeiro_id"], u["nome"], u["ds_email"])
+            return self.abrir_sessao(c, u["id"], u["dono"], u["nome"], u["ds_email"], u["papel"], u["forma"])
         if m == "POST" and s == ["logout"]:
             c.execute("DELETE FROM tb_sessao WHERE cd_token = %s", (self.token(),))
             return 200, {"ok": True}
         if m == "GET" and s == ["me"]:
-            b = self.barbeiro_logado(c); return 200, ({"id": b["id"], "nome": b["nome"]} if b else None)
+            u = self.usuario_logado(c)
+            return 200, ({k: u[k] for k in ("id", "nome", "papel", "forma")} if u else None)
         if m == "GET" and s == ["agenda"]:
             return 200, self.agenda(c, validar_data(qs.get("data", "")))
         raise Erro(404, "Rota não encontrada.")
 
     def agenda(self, c, data):
-        b = self.exigir_barbeiro(c)
+        b = self.exigir(c, "barbeiro")
         cods = [r["cd_agendamento"] for r in todos(c, """SELECT cd_agendamento FROM tb_agendamento
             WHERE id_barbeiro = %s AND (dt_hr_inicio AT TIME ZONE %s)::date = %s AND st_registro <> 'EXCLUIDO'
             ORDER BY dt_hr_inicio""", b["id"], FUSO, data)]
@@ -413,6 +413,40 @@ class H(BaseHTTPRequestHandler):
                 "ocupados": sum(1 for a in ags if a["status"] in ("pendente", "confirmado", "concluído")),
                 "livres": len(HORAS) - len(h["fora"]) - len(h["ocupados"]),
                 "resumo": {**rs, "taxa_percentual": TAXA}}
+
+    def meus(self, c, cliente):
+        cods = todos(c, """SELECT cd_agendamento FROM tb_agendamento
+            WHERE id_cliente = %s AND st_registro <> 'EXCLUIDO' ORDER BY dt_hr_inicio DESC""", cliente)
+        fila = todos(c, """SELECT id FROM tb_lista_espera
+            WHERE id_cliente = %s AND dc_situacao = 'AGUARDANDO' AND st_registro <> 'EXCLUIDO'
+            ORDER BY dt_hr_desejada""", cliente)
+        return {"agendamentos": [agendamento_dict(c, r["cd_agendamento"]) for r in cods],
+                "espera": [espera_dict(c, r["id"]) for r in fila]}
+
+    def cadastrar_cliente(self, c, d):
+        nome, email, senha = str(d.get("nome", "")).strip(), str(d.get("email", "")).strip().lower(), str(d.get("senha", ""))
+        tel = re.sub(r"\D", "", str(d.get("telefone", "")))
+        if len(nome) < 2 or len(nome) > 60: raise Erro(400, "Informe seu nome.")
+        if len(tel) not in (10, 11): raise Erro(400, "Informe um telefone com DDD.")
+        if len(email) > 254 or not re.match(r"^\S+@\S+\.\S+$", email): raise Erro(400, "Informe um e-mail válido.")
+        if len(senha) < 6: raise Erro(400, "A senha precisa de 6+ caracteres.")
+        f = um(c, "SELECT id, nm_nome FROM tb_forma_pagamento WHERE nm_nome = %s AND st_registro = 'ATIVO'", d.get("forma"))
+        if not f: raise Erro(400, "Forma de pagamento inválida.")
+        # Limita quem tenta descobrir quais telefones e e-mails já têm cadastro.
+        chave = ("conta", self.client_address[0])
+        contar_tentativa(chave)
+        salt, quem = secrets.token_hex(16), (email[:100], self.client_address[0][:45])
+        try:
+            cid = um(c, """INSERT INTO tb_cliente (nm_nome, nr_telefone, id_forma_pagamento, cd_login_movimentacao,
+                           ip_movimentacao) VALUES (%s, %s, %s, %s, %s) RETURNING id""", nome, tel, f["id"], *quem)["id"]
+            uid = um(c, """INSERT INTO tb_usuario (ds_email, ds_senha_hash, ds_salt, id_cliente,
+                           cd_login_movimentacao, ip_movimentacao) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
+                     email, hash_senha(senha, salt), salt, cid, *quem)["id"]
+        except errors.UniqueViolation as e:
+            if e.diag.constraint_name == "uk_usuario_email": raise Erro(409, "E-mail já cadastrado.")
+            raise Erro(409, "Este telefone já tem cadastro. Fale com a barbearia.")
+        tentativa_certa(chave)
+        return self.abrir_sessao(c, uid, cid, nome, email, "cliente", f["nm_nome"])
 
     def cadastrar(self, c, d):
         if not SHOP_ID: raise Erro(403, "O cadastro de barbeiro está desativado neste servidor.")
@@ -444,15 +478,16 @@ class H(BaseHTTPRequestHandler):
                      SELECT %s, dia, p.inicio, p.fim, %s, %s FROM generate_series(1, 6) AS dia
                      CROSS JOIN (VALUES (time '09:00', time '12:00'), (time '13:00', time '18:00')) AS p(inicio, fim)""",
                   (bid, *quem))
-        return self.abrir_sessao(c, uid, bid, nome, email)
+        return self.abrir_sessao(c, uid, bid, nome, email, "barbeiro")
 
-    def abrir_sessao(self, c, uid, bid, nome, email):
+    def abrir_sessao(self, c, uid, dono, nome, email, papel, forma=None):
         t = secrets.token_urlsafe(32)
+        horas = SESSAO_HORAS if papel == "barbeiro" else SESSAO_CLIENTE_HORAS
         c.execute("""INSERT INTO tb_sessao (id_usuario, cd_token, dt_hr_expiracao, cd_login_movimentacao,
                      ip_movimentacao) VALUES (%s, %s, now() + make_interval(hours => %s), %s, %s)""",
-                  (uid, t, SESSAO_HORAS, email[:100], self.client_address[0][:45]))
-        return 200, {"id": bid, "nome": nome}, {
-            "Set-Cookie": f"bp_sess={t}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSAO_HORAS * 3600}"}
+                  (uid, t, horas, email[:100], self.client_address[0][:45]))
+        return 200, {"id": dono, "nome": nome, "papel": papel, "forma": forma}, {
+            "Set-Cookie": f"bp_sess={t}; Path=/; HttpOnly; SameSite=Lax; Max-Age={horas * 3600}"}
 
     def mudar_situacao(self, c, a, situacao, quem):
         c.execute("""UPDATE tb_agendamento SET dc_situacao = %s, cd_login_movimentacao = %s, ip_movimentacao = %s

@@ -134,3 +134,4 @@ h1{font-size:26px}
 .bar>div:first-child{width:100%}.bar>div:first-child span{display:none}
 .bar .ch{width:100%;flex-wrap:nowrap}.bar .p{flex:1}}
 @media (prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
+.auth select{width:100%}

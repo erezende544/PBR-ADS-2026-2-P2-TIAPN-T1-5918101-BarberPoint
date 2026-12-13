@@ -29,6 +29,8 @@ cancelamentos e faltas e demora no pagamento por falta de troco.
 
 O arquivo `.env` não vai para o Git. **Nunca coloque senha ou string de conexão em outro arquivo.**
 
+O cliente cria a própria conta em "Sou cliente" > "Criar conta"; ela é obrigatória para agendar.
+
 Os barbeiros dos dados de teste não têm senha. Para definir uma: `python scripts/definir_senha.py`
 (e-mails `carlos@example.com`, `rafael@example.com` e `diego@example.com`). Um barbeiro novo se cadastra em
 "Sou barbeiro" > "Criar conta" e começa com todos os serviços e o expediente de segunda a sábado,
@@ -37,27 +39,32 @@ das 9h às 12h e das 13h às 18h.
 ## Processos do TO-BE implementados
 | Processo mapeado | Onde está |
 |---|---|
+| Cadastro e login do cliente | Tela "Sou cliente" (senha com PBKDF2, sessão de 30 dias, forma de pagamento preferida) |
 | Cliente seleciona serviços, barbeiro, data e horário | Tela "Agendar" |
 | "Possui data e hora disponível?" | Horários ocupados riscados; o banco recusa atendimentos sobrepostos |
 | Confirmar agendamento e avisar quando não há vaga | Código do agendamento; mensagem de horário ocupado |
 | Cadastro e login do barbeiro com ID da barbearia | Tela "Sou barbeiro" (senha com PBKDF2, sessão de 8 horas) |
 | Barbeiro confirma disponibilidade e atendimento | Agenda do barbeiro: Confirmar ou Recusar |
 | Liberar e confirmar pagamento | "Concluir e liberar pagamento" e "Registrar pagamento", com a forma usada |
-| Pagamento por Pix, cartão ou dinheiro | Passo 5 do agendamento |
+| Pagamento por Pix, cartão ou dinheiro | Passo 4 do agendamento |
 
 Além do mapeado: lista de espera, lembretes (aviso na tela e botão de WhatsApp), troco, taxa de 20% da
 barbearia (`TAXA`), expediente por barbeiro, duração por serviço e nome de quem será atendido.
 
 ## API (resumo)
-`GET /api/servicos`, `/api/barbeiros`, `/api/horarios?barbeiro=&data=` · `POST /api/agendamentos` ·
-`GET /api/agendamentos/<codigo>` · `POST /api/agendamentos/<codigo>/cancelar` · `POST /api/espera`,
-`GET|DELETE /api/espera/<id>`, `POST /api/espera/<id>/reservar` · `POST /api/login`, `/api/cadastro`,
-`/api/logout` · `GET /api/me`, `/api/agenda?data=` e `POST /api/agendamentos/<codigo>/acao` (barbeiro).
+Abertas: `GET /api/servicos`, `/api/barbeiros`, `/api/horarios?barbeiro=&data=` · `POST /api/cliente` (criar conta),
+`/api/cadastro` (barbeiro), `/api/login`, `/api/logout` · `GET /api/me`.
+Cliente: `GET /api/meus` · `POST /api/agendamentos`, `/api/agendamentos/<codigo>/cancelar`, `/api/espera` ·
+`DELETE /api/espera/<id>`.
+Barbeiro: `GET /api/agenda?data=` · `POST /api/agendamentos/<codigo>/acao`.
+Os dois, cada um no que é seu: `POST /api/espera/<id>/reservar`.
 
 ## Limitações
 - Depois de 5 senhas ou IDs de barbearia errados, o IP fica bloqueado por 15 minutos. A contagem fica na
   memória e zera quando o servidor reinicia. Atrás de um proxy, todos os acessos contam como um só IP.
-- Não há conta de cliente nas telas, embora o banco permita.
+- Não há confirmação de telefone nem de e-mail: alguém pode criar conta com o número de outra pessoa.
+- Telefone que já está no banco sem conta não pode se cadastrar; a barbearia precisa resolver.
+- Não há recuperação nem troca de senha pelas telas.
 - Lembretes automáticos e cobrança online não estão incluídos (o pagamento é registrado como situação).
 - O servidor é o `http.server` do Python, sem HTTPS: serve para demonstração, não para uso em produção.
 
