@@ -58,6 +58,10 @@ def entrar(c, d, ip):
     if not u or not senha_confere(str(d.get("senha", "")), u):
         raise Erro(401, "E-mail ou senha incorretos.")
     tentativa_certa(chave)
+    # Só depois da senha certa, para não revelar o tipo da conta a quem não é dono.
+    if d.get("papel") != u["papel"]:
+        outro = "Sou barbeiro" if u["papel"] == "barbeiro" else "Sou cliente"
+        raise Erro(403, f'Essa conta é de {u["papel"]}. Volte e entre por "{outro}".')
     return abrir_sessao(c, ip, u["id"], u["dono"], u["nome"], u["ds_email"], u["papel"], u["forma"])
 
 

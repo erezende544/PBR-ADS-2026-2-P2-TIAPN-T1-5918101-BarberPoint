@@ -34,6 +34,8 @@ Este processo é uma parte do modelo TO-BE completo do grupo.
 
 **Entrar**
 
+Cada conta entra só pela sua porta: "Sou cliente" ou "Sou barbeiro".
+
 | Campo | Tipo | Restrições | Valor default |
 |---|---|---|---|
 | E-mail | Caixa de texto | formato de e-mail |  |

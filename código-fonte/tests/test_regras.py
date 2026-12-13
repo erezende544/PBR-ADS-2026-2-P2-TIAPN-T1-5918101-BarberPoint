@@ -107,5 +107,26 @@ class ReservaComBarbeiro(unittest.TestCase):
         self.assertIn("não faz todos", e.exception.msg)
 
 
+class PortaDeEntrada(unittest.TestCase):
+    def entrar(self, papel_da_conta, porta):
+        conta = {"id": 1, "dono": 2, "nome": "Ana", "ds_email": "ana@example.com", "forma": None, "papel": papel_da_conta}
+        conta["ds_salt"] = "00" * 16
+        conta["ds_senha_hash"] = seguranca.hash_senha("segredo1", conta["ds_salt"])
+        banco = BancoFalso(conta)
+        try:
+            return contas.entrar(banco, {"email": "ana@example.com", "senha": "segredo1", "papel": porta}, "porta")[0]
+        finally:
+            self.gravou = any("INSERT" in sql for sql, _ in banco.comandos)
+
+    def test_cada_conta_so_entra_pela_sua_porta(self):
+        for conta, porta in (("cliente", "barbeiro"), ("barbeiro", "cliente"), ("cliente", None)):
+            with self.assertRaises(Erro) as e:
+                self.entrar(conta, porta)
+            self.assertEqual(e.exception.status, 403)
+            self.assertFalse(self.gravou)  # não abre sessão
+        for papel in ("cliente", "barbeiro"):
+            self.assertEqual(self.entrar(papel, papel), 200)
+
+
 if __name__ == "__main__":
     unittest.main()
