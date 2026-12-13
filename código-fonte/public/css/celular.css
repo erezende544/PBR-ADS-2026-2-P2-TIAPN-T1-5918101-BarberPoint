@@ -1,0 +1,14 @@
+/* Telas até 760px. Precisa ser o último arquivo, para valer sobre os outros. */
+@media (max-width:760px){
+.topo{gap:10px;padding:10px 16px}.topo .brand{font-size:15px;gap:6px}.topo .brand img{width:40px;height:30px}.prox,.who i{display:none}.who{max-width:60%}
+.nav{flex:auto;min-width:0;padding:8px 10px;gap:6px;font-size:13px}
+.shell>main{padding:20px 16px 12px}
+.outra{grid-column:1/-1}
+h1{font-size:26px}
+.two{grid-template-columns:1fr}
+.dt{grid-template-columns:repeat(4,1fr)}
+.cards{grid-template-columns:repeat(2,1fr);gap:10px}.art{height:72px}
+.steps li{font-size:11px}
+.bar{gap:8px;padding:10px 12px}
+.bar>div:first-child{width:100%}.bar>div:first-child span{display:none}
+.bar .ch{width:100%;flex-wrap:nowrap}.bar .p{flex:1}}

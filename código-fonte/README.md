@@ -7,9 +7,35 @@ cancelamentos e faltas e demora no pagamento por falta de troco.
 ## Tecnologias
 | Camada | Tecnologia |
 |---|---|
-| Front-end | HTML, CSS e JavaScript puro (`public/`) |
-| Back-end | Python 3.9+ (`http.server`), API REST em JSON (`server.py`), driver `psycopg` |
+| Front-end | HTML, CSS e JavaScript puro, em módulos (`public/`) |
+| Back-end | Python 3.9+ (`http.server`), API REST em JSON (`server.py` e `api/`), driver `psycopg` |
 | Banco de dados | PostgreSQL 15 ou mais novo, no Supabase (`db/`) |
+
+## Organização
+```
+server.py            sobe o servidor
+api/
+  web.py             rotas, sessão do pedido e arquivos estáticos
+  contas.py          cadastro, login e sessão
+  agendamentos.py    criar, cancelar e mudar a situação
+  lista_espera.py    entrar, desistir e reservar
+  paineis.py         agenda do barbeiro e horários do cliente
+  horarios.py        expediente e horários livres
+  seguranca.py       senha, limite de tentativas e ID assinado
+  banco.py, config.py, erros.py
+public/
+  index.html
+  css/               um arquivo por área; celular.css por último
+  js/
+    app.js           início
+    acoes.js         o que cada clique faz
+    sincronizar.js   busca os dados do servidor
+    desenho.js       escolhe a tela e redesenha
+    telas/           capa, login, agendar, cliente e barbeiro
+    api.js, estado.js, componentes.js, formato.js, telefone.js, config.js
+db/                  scripts SQL
+scripts/             utilitários
+```
 
 ## Como executar
 
