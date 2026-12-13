@@ -1,22 +1,125 @@
 /* listas e agenda */
-.list{border:1px solid var(--ln);border-radius:16px;background:var(--sf);margin-bottom:24px}
-.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px 20px;border-bottom:1px solid var(--ln)}
-.row:last-child{border:0}
-.row time{font-weight:700;font-variant-numeric:tabular-nums;min-width:48px;align-self:flex-start}
-.row .main{flex:1;min-width:220px;display:flex;flex-direction:column}
-.row .main span{color:var(--mu);font-size:13px}
-.row .main .pix{color:var(--link)}
-.row .ch{justify-content:flex-end;align-items:center}
-.row .s,.row .tag,.row select{height:44px;min-height:44px;margin:0;border-radius:6px}
-.row .s,.row .tag{font-size:13px}.row .tag{padding:0 14px}.row select{width:auto}
-.tag{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:var(--sf2);font-size:12px;font-weight:600;color:var(--mu)}
-.tag::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
-.tag[data-s="pendente"],.tag[data-s="ocupado"]{color:var(--warn)}
-.tag[data-s="confirmado"],.tag[data-s="vaga livre"]{color:var(--ok)}
-.tag[data-s="cancelado"],.tag[data-s="recusado"],.tag[data-s="faltou"]{color:var(--erro)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
-.stat{padding:14px 16px;border:1px solid var(--ln);border-radius:12px;background:var(--sf)}
-.stat b{display:block;font-size:23px;font-weight:700;font-variant-numeric:tabular-nums}
-.stat span{color:var(--mu);font-size:13px}
-.stat.dest{border-color:var(--ac);background:#1b2042}
-.done{max-width:460px}.code{font-size:30px;font-weight:700;letter-spacing:4px;margin:0}
+.list {
+  border: 1px solid var(--ln);
+  border-radius: 16px;
+  background: var(--sf);
+  margin-bottom: 24px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--ln);
+}
+.row:last-child {
+  border: 0;
+}
+.row time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 48px;
+  align-self: flex-start;
+}
+.row .main {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+}
+.row .main span {
+  color: var(--mu);
+  font-size: 13px;
+}
+.row .main .pix {
+  color: var(--link);
+}
+.row .ch {
+  justify-content: flex-end;
+  align-items: center;
+}
+.row .s,
+.row .tag,
+.row select {
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  border-radius: 6px;
+}
+.row .s,
+.row .tag {
+  font-size: 13px;
+}
+.row .tag {
+  padding: 0 14px;
+}
+.row select {
+  width: auto;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--sf2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu);
+}
+.tag::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tag[data-s="pendente"],
+.tag[data-s="ocupado"] {
+  color: var(--warn);
+}
+.tag[data-s="confirmado"],
+.tag[data-s="vaga livre"] {
+  color: var(--ok);
+}
+.tag[data-s="cancelado"],
+.tag[data-s="recusado"],
+.tag[data-s="faltou"] {
+  color: var(--erro);
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.stat {
+  padding: 14px 16px;
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  background: var(--sf);
+}
+.stat b {
+  display: block;
+  font-size: 23px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.stat span {
+  color: var(--mu);
+  font-size: 13px;
+}
+.stat.dest {
+  border-color: var(--ac);
+  background: #1b2042;
+}
+.done {
+  max-width: 460px;
+}
+.code {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  margin: 0;
+}
