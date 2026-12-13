@@ -163,6 +163,7 @@ const gravacoes = {
     const r = await api("POST", "login", {
       email: valor("e"),
       senha: valor("w"),
+      papel: S.quem,
     });
     if (!r.ok) return flash(r.d.erro);
     entrar(r.d);
