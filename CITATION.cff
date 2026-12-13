@@ -1,24 +1,17 @@
-cff-version: 1.0.1
+cff-version: 1.2.0
 message: Please cite this software using these metadata.
-title: 
+title: "BarberPoint: sistema de agendamento para barbearia"
 authors:
-  - family-names: 
-    given-names: 
-  - family-names: 
-    given-names: 
-  - family-names: 
-    given-names: 
-  - family-names: 
-    given-names: 
-  - family-names: 
-    given-names: 
-  - name-suffix: Professor
-    affiliation: PUC Minas
-    family-names: 
-    given-names: 
-    keywords:
-    - 
-repository-code: 
+  - family-names: Machado
+    given-names: Eduardo Rezende
+  - family-names: Cardoso
+    given-names: Gabriel Silva
+  - family-names: Sousa
+    given-names: Heberth Augusto de
+  - family-names: Oliveira
+    given-names: Marcos Filipe Dutra de
+  - family-names: Teixeira
+    given-names: Ramon Alves
+repository-code: https://github.com/erezende544/PBR-ADS-2026-2-P2-TIAPN-T1-5918101-BarberPoint
 license: CC-BY-4.0
-version: 1.0.0
-date-released:
+version: 0.2.0

@@ -62,11 +62,7 @@ Os detalhes estão no [README do código](código-fonte/README.md).
 
 ## Histórico de versões
 
-* 0.2.0
-    * Aplicação em PostgreSQL, com conta de cliente, novo visual e código separado em módulos.
-* 0.1.1
-    * CHANGE: Atualização das documentações. Código permaneceu inalterado.
-* 0.1.0
-    * Implementação da funcionalidade X pertencente ao processo P.
-* 0.0.1
-    * Trabalhando na modelagem do processo de negócio.
+* 0.2.0 (dezembro de 2026)
+    * Aplicação em PostgreSQL, conta de cliente, novo visual, código em módulos e documentação.
+* 0.1.0 (novembro de 2026)
+    * Repositório criado e README com os dados do projeto e da equipe.
