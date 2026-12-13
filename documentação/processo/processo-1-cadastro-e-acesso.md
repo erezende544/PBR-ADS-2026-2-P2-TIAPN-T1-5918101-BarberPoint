@@ -1,77 +1,44 @@
-### 3.3.1 Processo 1 – NOME DO PROCESSO
+### 3.3.1 Processo 1: Cadastro e acesso
 
-_Apresente aqui uma descrição detalhada do processo, informando onde ele acontece, quem participa, início, fim, tarefas e produtos do processo._
+Cliente e barbeiro criam a conta ou entram. Começa na página inicial e termina na área de cada um. O barbeiro precisa do ID da barbearia para se cadastrar. A validação do e-mail ou telefone, prevista no TO-BE, não foi implementada.
 
-_Em seguida, apresente o modelo do processo 1, descrito no padrão BPMN._
+##### Modelagem BPMN
 
-##### 3.3.1.1 Modelagem BPMN
+Este processo é uma parte do modelo TO-BE completo do grupo.
 
-![Exemplo de um Modelo BPMN do PROCESSO 1](../images/process.png "Modelo BPMN do Processo 1.")
+![BPMN TO-BE](../imagem/bpmn-to-be.png)
 
-##### 3.3.1.2 Detalhamento das atividades do usuário (user tasks)
+##### Detalhamento das atividades
 
-#### Detalhamento das atividades
+**Criar conta**
 
-_Descreva aqui cada uma das propriedades das atividades do processo 1._ 
-_Devem estar relacionadas com o modelo de processo apresentado anteriormente._
+| Campo | Tipo | Restrições | Valor default |
+|---|---|---|---|
+| ID da barbearia (barbeiro) | Caixa de texto | igual ao configurado |  |
+| Nome | Caixa de texto | 2 a 60 caracteres (cliente) |  |
+| Telefone | Caixa de texto | DDD e número |  |
+| E-mail | Caixa de texto | formato de e-mail, único |  |
+| Senha e confirmação | Caixa de texto | mínimo de 6 caracteres |  |
+| Forma de pagamento (cliente) | Seleção única | Pix, Cartão ou Dinheiro | Pix |
 
-_Os tipos de dados a serem utilizados são:_
+| Comandos | Destino | Tipo |
+|---|---|---|
+| Cadastrar | Área da conta | default |
+| Já tenho conta | Entrar | default |
 
-_* **Área de texto** - campo texto de múltiplas linhas_
+![Criar conta](../imagem/telas/conta.png)
 
-_* **Caixa de texto** - campo texto de uma linha_
+**Entrar**
 
-_* **Número** - campo numérico_
+| Campo | Tipo | Restrições | Valor default |
+|---|---|---|---|
+| E-mail | Caixa de texto | formato de e-mail |  |
+| Senha | Caixa de texto |  |  |
 
-_* **Data** - campo do tipo data (dd-mm-aaaa)_
+| Comandos | Destino | Tipo |
+|---|---|---|
+| Entrar | Área da conta | default |
+| Criar conta | Criar conta | default |
+| Voltar | Página inicial | cancel |
 
-_* **Hora** - campo do tipo hora (hh:mm:ss)_
-
-_* **Data e Hora** - campo do tipo data e hora (dd-mm-aaaa, hh:mm:ss)_
-
-_* **Imagem** - campo contendo uma imagem_
-
-_* **Seleção única** - campo com várias opções de valores que são mutuamente exclusivas (tradicional radio button ou combobox)_
-
-_* **Seleção múltipla** - campo com várias opções que podem ser selecionadas mutuamente (tradicional checkbox ou listbox)_
-
-_* **Arquivo** - campo de upload de documento_
-
-_* **Link** - campo que armazena uma URL_
-
-_* **Tabela** - campo formado por uma matriz de valores_
-
-
-**Nome da atividade 1**
-
-| **Campo**       | **Tipo**         | **Restrições** | **Valor default** |
-| ---             | ---              | ---            | ---               |
-| [Nome do campo] | [tipo de dados]  |                |                   |
-| ***Exemplo:***  |                  |                |                   |
-| login           | Caixa de Texto   | formato de e-mail |                |
-| senha           | Caixa de Texto   | mínimo de 8 caracteres |           |
-
-| **Comandos**         |  **Destino**                   | **Tipo** |
-| ---                  | ---                            | ---               |
-| [Nome do botão/link] | Atividade/processo de destino  | (default/cancel/  ) |
-| ***Exemplo:***       |                                |                   |
-| entrar               | Fim do Processo 1              | default           |
-| cadastrar            | Início do proceso de cadastro  |                   |
-
-
-**Nome da atividade 2**
-
-| **Campo**       | **Tipo**         | **Restrições** | **Valor default** |
-| ---             | ---              | ---            | ---               |
-| [Nome do campo] | [tipo de dados]  |                |                   |
-|                 |                  |                |                   |
-
-| **Comandos**         |  **Destino**                   | **Tipo**          |
-| ---                  | ---                            | ---               |
-| [Nome do botão/link] | Atividade/processo de destino  | (default/cancel/  ) |
-|                      |                                |                   |
-
-##### 3.3.1.3 Wireframes (user tasks) 
-
-
-
+![Entrar](../imagem/telas/entrar.png)

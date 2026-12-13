@@ -1,77 +1,31 @@
-### 3.3.1 Processo 4 – NOME DO PROCESSO
+### 3.3.4 Processo 4: Pagamento
 
-_Apresente aqui uma descrição detalhada do processo, informando onde ele acontece, quem participa, início, fim, tarefas e produtos do processo._
+Depois do atendimento, o barbeiro libera e registra o pagamento. No caso de Pix, o cliente vê a chave em Meus agendamentos. O sistema não faz cobrança: só registra a situação.
 
-_Em seguida, apresente o modelo do processo 1, descrito no padrão BPMN._
+##### Modelagem BPMN
 
-##### 3.3.1.1 Modelagem BPMN
+Este processo é uma parte do modelo TO-BE completo do grupo.
 
-![Exemplo de um Modelo BPMN do PROCESSO 1](../images/process.png "Modelo BPMN do Processo 1.")
+![BPMN TO-BE](../imagem/bpmn-to-be.png)
 
-##### 3.3.1.2 Detalhamento das atividades do usuário (user tasks)
+##### Detalhamento das atividades
 
-#### Detalhamento das atividades
+**Concluir e liberar pagamento**
 
-_Descreva aqui cada uma das propriedades das atividades do processo 1._ 
-_Devem estar relacionadas com o modelo de processo apresentado anteriormente._
+| Comandos | Destino | Tipo |
+|---|---|---|
+| Concluir e liberar pagamento | Pagamento liberado | default |
 
-_Os tipos de dados a serem utilizados são:_
+![Concluir e liberar pagamento](../imagem/telas/barbeiro.png)
 
-_* **Área de texto** - campo texto de múltiplas linhas_
+**Registrar pagamento**
 
-_* **Caixa de texto** - campo texto de uma linha_
+| Campo | Tipo | Restrições | Valor default |
+|---|---|---|---|
+| Forma usada | Seleção única | Pix, Cartão ou Dinheiro | a do agendamento |
 
-_* **Número** - campo numérico_
+| Comandos | Destino | Tipo |
+|---|---|---|
+| Registrar pagamento | Pagamento pago | default |
 
-_* **Data** - campo do tipo data (dd-mm-aaaa)_
-
-_* **Hora** - campo do tipo hora (hh:mm:ss)_
-
-_* **Data e Hora** - campo do tipo data e hora (dd-mm-aaaa, hh:mm:ss)_
-
-_* **Imagem** - campo contendo uma imagem_
-
-_* **Seleção única** - campo com várias opções de valores que são mutuamente exclusivas (tradicional radio button ou combobox)_
-
-_* **Seleção múltipla** - campo com várias opções que podem ser selecionadas mutuamente (tradicional checkbox ou listbox)_
-
-_* **Arquivo** - campo de upload de documento_
-
-_* **Link** - campo que armazena uma URL_
-
-_* **Tabela** - campo formado por uma matriz de valores_
-
-
-**Nome da atividade 1**
-
-| **Campo**       | **Tipo**         | **Restrições** | **Valor default** |
-| ---             | ---              | ---            | ---               |
-| [Nome do campo] | [tipo de dados]  |                |                   |
-| ***Exemplo:***  |                  |                |                   |
-| login           | Caixa de Texto   | formato de e-mail |                |
-| senha           | Caixa de Texto   | mínimo de 8 caracteres |           |
-
-| **Comandos**         |  **Destino**                   | **Tipo** |
-| ---                  | ---                            | ---               |
-| [Nome do botão/link] | Atividade/processo de destino  | (default/cancel/  ) |
-| ***Exemplo:***       |                                |                   |
-| entrar               | Fim do Processo 1              | default           |
-| cadastrar            | Início do proceso de cadastro  |                   |
-
-
-**Nome da atividade 2**
-
-| **Campo**       | **Tipo**         | **Restrições** | **Valor default** |
-| ---             | ---              | ---            | ---               |
-| [Nome do campo] | [tipo de dados]  |                |                   |
-|                 |                  |                |                   |
-
-| **Comandos**         |  **Destino**                   | **Tipo**          |
-| ---                  | ---                            | ---               |
-| [Nome do botão/link] | Atividade/processo de destino  | (default/cancel/  ) |
-|                      |                                |                   |
-
-##### 3.3.1.3 Wireframes (user tasks) 
-
-
-
+![Registrar pagamento](../imagem/telas/barbeiro-pago.png)

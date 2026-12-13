@@ -1,31 +1,33 @@
-## 3. Modelagem dos Processos de Negócio
+# 3. Modelagem dos Processos de Negócio
 
+## 3.1. Modelagem da situação atual (AS-IS)
 
-> **Links Úteis**:
-> - [Modelagem de Processos AS-IS x TO-BE](https://dheka.com.br/modelagem-as-is-to-be/)
-> - [20 Dicas Práticas de Modelagem de Processos](https://dheka.com.br/20-dicas-praticas-de-modelagem-de-processos/)
+O atendimento é presencial: o cliente chega à barbearia, pergunta pela disponibilidade, aguarda se preciso,
+recebe o serviço, paga e vai embora. Os agendamentos são feitos por WhatsApp ou telefone, sem agenda
+central, o que causa atrasos nas respostas, conflitos de horário, vagas ociosas e demora no pagamento.
 
-### 3.1. Modelagem da situação atual (Modelagem AS IS)
+![BPMN AS-IS](imagem/bpmn-as-is.png)
 
-_Apresente uma descrição textual de como os sistemas atuais resolvem o problema que se propõe a resolver.  Caso sua proposta seja inovadora e não existam processos claramente definidos, **apresente como as tarefas que o seu sistema pretende implementar são executadas atualmente**, mesmo que não se utilize tecnologia computacional._
+## 3.2. Descrição geral da proposta (TO-BE)
 
-Com o tema do projeto definido, escolham alguns processos neste contexto de negócios. Para ilustrar potenciais ganhos com a automatização, imaginem processos manuais, ineficientes e/ou com muitas idas e vindas, gerando, assim, retrabalho.
-Colem aqui os modelos dos processos atuais (modelo AS-IS), elaborados com o apoio da ferramenta baseada em BPMN utilizada na disciplina.
+Um site em que o cliente cria a conta, escolhe serviços, barbeiro, data e horário, e o barbeiro organiza a
+agenda e libera o pagamento. A proposta reduz a dependência de mensagens individuais e os desencontros de
+horário.
 
-### 3.2. Descrição geral da proposta (Modelagem TO BE)
+![BPMN TO-BE](imagem/bpmn-to-be.png)
 
-Tendo identificado os gargalos dos modelos AS IS, apresentem uma descrição da proposta de solução, buscando maior eficiência com a introdução da tecnologia. Abordem também os limites dessa solução e o seu alinhamento com as estratégias e objetivos do contexto de negócio escolhido. 
-Colem aqui os modelos da solução proposta (modelo TO BE) elaborados com o apoio da ferramenta baseada em BPMN utilizada na disciplina.
-Cada processo identificado deve ter seu modelo TO-BE específico. Descrevam as oportunidades de melhoria de cada processo da solução proposta.
+### Limites da solução
 
-_Apresente aqui uma descrição da sua proposta abordando seus limites e suas ligações com as estratégias e objetivos do negócio. Apresente aqui as oportunidades de melhorias._
+- Não valida e-mail nem telefone.
+- O barbeiro não escolhe os serviços que presta nem edita o expediente pelas telas.
+- O pagamento é apenas registrado.
 
-### 3.3. Modelagem dos processos
+Lembretes, lista de espera e controle dos pagamentos foram discutidos no levantamento, mas não estão no
+diagrama TO-BE. Os três foram implementados como complemento.
 
-[PROCESSO 1 - Nome do Processo](./processos/processo-1-nome-do-processo.md "Detalhamento do Processo 1.")
+## 3.3. Modelagem dos processos
 
-[PROCESSO 2 - Nome do Processo](./processos/processo-2-nome-do-processo.md "Detalhamento do Processo 2.")
-
-[PROCESSO 3 - Nome do Processo](./processos/processo-3-nome-do-processo.md "Detalhamento do Processo 3.")
-
-[PROCESSO 4 - Nome do Processo](./processos/processo-4-nome-do-processo.md "Detalhamento do Processo 4.")
+1. [Cadastro e acesso](processo/processo-1-cadastro-e-acesso.md)
+2. [Agendamento](processo/processo-2-agendamento.md)
+3. [Gestão da agenda](processo/processo-3-agenda-do-barbeiro.md)
+4. [Pagamento](processo/processo-4-pagamento.md)

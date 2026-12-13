@@ -1,77 +1,54 @@
-### 3.3.1 Processo 2 – NOME DO PROCESSO
+### 3.3.2 Processo 2: Agendamento
 
-_Apresente aqui uma descrição detalhada do processo, informando onde ele acontece, quem participa, início, fim, tarefas e produtos do processo._
+O cliente escolhe os serviços, o barbeiro, a data e o horário, e confirma. Começa com o cliente logado e termina com o agendamento pendente e um código. Se o horário estiver ocupado, ele pode entrar na lista de espera.
 
-_Em seguida, apresente o modelo do processo 1, descrito no padrão BPMN._
+##### Modelagem BPMN
 
-##### 3.3.1.1 Modelagem BPMN
+Este processo é uma parte do modelo TO-BE completo do grupo.
 
-![Exemplo de um Modelo BPMN do PROCESSO 1](../images/process.png "Modelo BPMN do Processo 1.")
+![BPMN TO-BE](../imagem/bpmn-to-be.png)
 
-##### 3.3.1.2 Detalhamento das atividades do usuário (user tasks)
+##### Detalhamento das atividades
 
-#### Detalhamento das atividades
+**Escolher serviços**
 
-_Descreva aqui cada uma das propriedades das atividades do processo 1._ 
-_Devem estar relacionadas com o modelo de processo apresentado anteriormente._
+| Campo | Tipo | Restrições | Valor default |
+|---|---|---|---|
+| Serviços | Seleção múltipla | pelo menos um |  |
 
-_Os tipos de dados a serem utilizados são:_
+| Comandos | Destino | Tipo |
+|---|---|---|
+| Escolher barbeiro | Escolher barbeiro | default |
 
-_* **Área de texto** - campo texto de múltiplas linhas_
+![Escolher serviços](../imagem/telas/servicos.png)
 
-_* **Caixa de texto** - campo texto de uma linha_
+**Escolher data e horário**
 
-_* **Número** - campo numérico_
+| Campo | Tipo | Restrições | Valor default |
+|---|---|---|---|
+| Barbeiro | Seleção única | um |  |
+| Data | Data | de hoje até um ano |  |
+| Horário | Seleção única | de 30 em 30 minutos, dentro do expediente |  |
 
-_* **Data** - campo do tipo data (dd-mm-aaaa)_
+| Comandos | Destino | Tipo |
+|---|---|---|
+| Continuar | Confirmar | default |
+| Voltar | Escolher barbeiro | cancel |
 
-_* **Hora** - campo do tipo hora (hh:mm:ss)_
+![Escolher data e horário](../imagem/telas/horario.png)
 
-_* **Data e Hora** - campo do tipo data e hora (dd-mm-aaaa, hh:mm:ss)_
+**Confirmar**
 
-_* **Imagem** - campo contendo uma imagem_
+| Campo | Tipo | Restrições | Valor default |
+|---|---|---|---|
+| Forma de pagamento | Seleção única | Pix, Cartão ou Dinheiro | a preferida |
+| Troco para | Número | só em dinheiro, no mínimo o total | vazio |
+| Quem será atendido | Caixa de texto | até 60 caracteres | vazio |
 
-_* **Seleção única** - campo com várias opções de valores que são mutuamente exclusivas (tradicional radio button ou combobox)_
+| Comandos | Destino | Tipo |
+|---|---|---|
+| Confirmar agendamento | Agendamento enviado | default |
+| Entrar na lista de espera | Meus agendamentos | default |
+| Voltar | Data e horário | cancel |
 
-_* **Seleção múltipla** - campo com várias opções que podem ser selecionadas mutuamente (tradicional checkbox ou listbox)_
-
-_* **Arquivo** - campo de upload de documento_
-
-_* **Link** - campo que armazena uma URL_
-
-_* **Tabela** - campo formado por uma matriz de valores_
-
-
-**Nome da atividade 1**
-
-| **Campo**       | **Tipo**         | **Restrições** | **Valor default** |
-| ---             | ---              | ---            | ---               |
-| [Nome do campo] | [tipo de dados]  |                |                   |
-| ***Exemplo:***  |                  |                |                   |
-| login           | Caixa de Texto   | formato de e-mail |                |
-| senha           | Caixa de Texto   | mínimo de 8 caracteres |           |
-
-| **Comandos**         |  **Destino**                   | **Tipo** |
-| ---                  | ---                            | ---               |
-| [Nome do botão/link] | Atividade/processo de destino  | (default/cancel/  ) |
-| ***Exemplo:***       |                                |                   |
-| entrar               | Fim do Processo 1              | default           |
-| cadastrar            | Início do proceso de cadastro  |                   |
-
-
-**Nome da atividade 2**
-
-| **Campo**       | **Tipo**         | **Restrições** | **Valor default** |
-| ---             | ---              | ---            | ---               |
-| [Nome do campo] | [tipo de dados]  |                |                   |
-|                 |                  |                |                   |
-
-| **Comandos**         |  **Destino**                   | **Tipo**          |
-| ---                  | ---                            | ---               |
-| [Nome do botão/link] | Atividade/processo de destino  | (default/cancel/  ) |
-|                      |                                |                   |
-
-##### 3.3.1.3 Wireframes (user tasks) 
-
-
-
+![Confirmar](../imagem/telas/confirmar.png)
