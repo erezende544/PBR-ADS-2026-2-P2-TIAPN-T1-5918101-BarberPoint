@@ -14,6 +14,7 @@ from .erros import Erro
 from .horarios import horarios_do_dia, validar_data
 from .seguranca import id_da_lista
 
+CORPO_MAXIMO = 64 * 1024
 TIPOS = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
@@ -67,6 +68,9 @@ class Pedido(BaseHTTPRequestHandler):
         corpo = {}
         if metodo in ("POST", "DELETE"):
             n = int(self.headers.get("Content-Length") or 0)
+            # sem limite, um pedido só poderia encher a memória ou prender a thread
+            if not 0 <= n <= CORPO_MAXIMO:
+                raise Erro(413, "Requisição grande demais.")
             if n:
                 corpo = json.loads(self.rfile.read(n) or b"{}")
             if not isinstance(corpo, dict):

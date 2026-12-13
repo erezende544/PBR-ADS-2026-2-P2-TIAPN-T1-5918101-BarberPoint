@@ -34,6 +34,7 @@ public/
     telas/           capa, login, agendar, cliente e barbeiro
     api.js, estado.js, componentes.js, formato.js, telefone.js, config.js
 db/                  scripts SQL
+tests/               testes das regras
 scripts/             utilitários
 ```
 
@@ -45,7 +46,7 @@ scripts/             utilitários
      (host `db.…`) só funciona em rede com IPv6. Use uma senha só com letras e números, para não quebrar a string. O usuário precisa ser o dono das tabelas (`postgres`), porque o RLS bloqueia os demais.
    - `SHOP_ID`: um código à sua escolha, pedido no cadastro de barbeiro. Vazio desliga o cadastro.
    - `SEGREDO_LISTA`: texto longo e aleatório que assina os ID da lista de espera. Sem ele, o servidor usa a
-     `DATABASE_URL`, e trocar a senha ou o modo de conexão invalida os ID já guardados nos navegadores.
+     `DATABASE_URL`, e trocar a senha ou o modo de conexão invalida os ID das telas já abertas.
 3. Instale a dependência e suba o servidor:
    ```bash
    pip install -r requirements.txt
@@ -61,6 +62,13 @@ Os barbeiros dos dados de teste não têm senha. Para definir uma: `python scrip
 (e-mails `carlos@example.com`, `rafael@example.com` e `diego@example.com`). Um barbeiro novo se cadastra em
 "Sou barbeiro" > "Criar conta" e começa com todos os serviços e o expediente de segunda a sábado,
 das 9h às 12h e das 13h às 18h.
+
+## Testes
+
+Regras que não dependem do banco:
+```bash
+python -m unittest discover -s tests
+```
 
 ## Processos do TO-BE implementados
 | Processo mapeado | Onde está |
