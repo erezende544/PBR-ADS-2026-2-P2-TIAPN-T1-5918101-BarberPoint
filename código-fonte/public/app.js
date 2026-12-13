@@ -15,7 +15,7 @@ const digits=s=>String(s).replace(/\D/g,'');
 const wa=(ph,m)=>`https://wa.me/55${digits(ph)}?text=${encodeURIComponent(m)}`;
 const names=a=>a.servicos.map(s=>s.nome).join(' + ');
 const past=(d,t)=>{const n=new Date();return d==TODAY&&t<=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')};
-const flash=m=>{S.msg=m;S.force=true;draw();document.querySelector('.al.erro')?.scrollIntoView({block:'center'})};
+const flash=(m,ok)=>{S.ok=ok;S.msg=m;S.force=true;draw();document.querySelector('.al[role]')?.scrollIntoView({block:'center'})};
 async function api(method,url,body){try{const r=await fetch('/api/'+url,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
 let d=null;try{d=await r.json()}catch(e){}return{ok:r.ok,status:r.status,d}}catch(e){return{ok:false,status:0,d:{erro:'Sem conexão com o servidor.'}}}}
 const A={};
@@ -34,10 +34,10 @@ A.book=async()=>{const e=valid();if(e)return flash(e);const s=S.sel;if(!s.s.leng
 const r=await api('POST','agendamentos',payload());if(!r.ok)return flash(r.d.erro);
 const l=LS.g('bp_c')||[];l.push(r.d.codigo);LS.s('bp_c',l);S.done=r.d.codigo;S.step=1;S.sel={s:[],b:null,d:null,t:null,m:'Pix',cash:'',who:''};refresh();draw()};
 A.wait=async()=>{const e=valid();if(e)return flash(e);if(!S.sel.s.length)return flash('Escolha os serviços antes.');
-const r=await api('POST','espera',payload());if(!r.ok)return flash(r.d.erro);const l=LS.g('bp_w')||[];l.push(r.d.id);LS.s('bp_w',l);S.tab='me';S.step=1;await refresh();flash('Você entrou na lista de espera. Se o horário liberar, avisamos aqui e o barbeiro também pode te chamar.')};
+const r=await api('POST','espera',payload());if(!r.ok)return flash(r.d.erro);const l=LS.g('bp_w')||[];l.push(r.d.id);LS.s('bp_w',l);S.tab='me';S.step=1;await refresh();flash('Você entrou na lista de espera. Se o horário liberar, avisamos aqui e o barbeiro também pode te chamar.',true)};
 A.rw=async id=>{await api('DELETE','espera/'+id);LS.s('bp_w',(LS.g('bp_w')||[]).filter(x=>x!=id));delete S.wl[id];refresh();draw()};
 A.take=async id=>{const r=await api('POST',`espera/${id}/reservar`);if(!r.ok)return flash(r.d.erro);
-if(S.me){await refresh();return flash('Reservado. Código: '+r.d.codigo)}
+if(S.me){await refresh();return flash('Reservado. Código: '+r.d.codigo,true)}
 LS.s('bp_w',(LS.g('bp_w')||[]).filter(x=>x!=id));const l=LS.g('bp_c')||[];l.push(r.d.codigo);LS.s('bp_c',l);S.done=r.d.codigo;await refresh();draw()};
 A.find=async()=>{const c=$v('cd').toUpperCase();const r=await api('GET','agendamentos/'+c);if(!r.ok)return flash(r.d.erro);const l=LS.g('bp_c')||[];if(!l.includes(c)){l.push(c);LS.s('bp_c',l)}await refresh();draw()};
 A.cancel=async c=>{const r=await api('POST',`agendamentos/${c}/cancelar`);if(!r.ok)flash(r.d.erro);await refresh();draw()};
@@ -47,7 +47,7 @@ A.regis=async()=>{if($v('w')!=$v('w2'))return flash('As senhas não conferem.');
 A.out=async()=>{await api('POST','logout');S.me=null;S.agenda=null;S.view='home';S.force=true;draw()};
 const chip=(on,fn,txt,x,cls)=>`<button class="b ${cls||''} ${on?'on':''} ${x?'x':''}" aria-pressed="${!!on}" onclick="${fn}">${txt}</button>`;
 const dayTxt=i=>`<small>${new Date(i+'T12:00').toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')}</small><b>${i.slice(8)}</b>`;
-const msg=()=>S.msg?`<div class="al erro" role="alert">${E(S.msg)}</div>`:'';
+const msg=()=>S.msg?`<div class="al ${S.ok?'':'erro'}" role="${S.ok?'status':'alert'}">${E(S.msg)}</div>`:'';
 const ICON={
 tesoura:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
 barba:'<path d="M5 10c0-4 3-6 7-6s7 2 7 6c0 6-3 10-7 10s-7-4-7-10Z"/><path d="M9 14c2 1.3 4 1.3 6 0"/>',
@@ -133,7 +133,7 @@ const calmo=matchMedia('(prefers-reduced-motion: reduce)');
 // Conta do valor anterior até o novo, só nos números do barbeiro que mudaram.
 function contar(el,de,texto){const num=t=>parseFloat(String(t).replace(/[^\d,]/g,'').replace(',','.'))||0,a=num(de),b=num(texto),ini=performance.now();
 if(a==b||calmo.matches)return;
-const passo=agora=>{const p=Math.min(1,(agora-ini)/600),v=a+(b-a)*(1-(1-p)**3);el.textContent=p==1?texto:texto.startsWith('R$')?R(v):Math.round(v);if(p<1)requestAnimationFrame(passo)};
+const passo=agora=>{const p=Math.max(0,Math.min(1,(agora-ini)/600)),v=a+(b-a)*(1-(1-p)**3);el.textContent=p==1?texto:texto.startsWith('R$')?R(v):Math.round(v);if(p<1)requestAnimationFrame(passo)};
 requestAnimationFrame(passo)}
 // Um toque encerra a entrada, para o redesenho seguinte não animar de novo.
 addEventListener('click',()=>document.getElementById('app').classList.remove('in'),true);

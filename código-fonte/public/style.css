@@ -110,7 +110,7 @@ dt{color:var(--mu)}dd{font-weight:600;text-align:right}
 .done{max-width:460px}.code{font-size:30px;font-weight:700;letter-spacing:4px;margin:0}
 /* animações: só ao trocar de tela ou de passo */
 .in .words span{display:inline-block;animation:surgir .6s both;animation-delay:calc(var(--i)*70ms)}
-.in .cards .card,.in .gr .b{animation:entrar .35s ease-out both;animation-delay:calc(var(--i)*35ms)}
+.in .cards .card,.in .gr .b:not(:disabled){animation:entrar .35s ease-out both;animation-delay:calc(var(--i)*35ms)}
 .in .list,.in .stats,.in .auth .box,.in .hero p,.in .hero .ch{animation:entrar .4s ease-out both}
 .in .hero p{animation-delay:.35s}.in .hero .ch{animation-delay:.45s}
 .visto{width:64px;height:64px;margin-bottom:12px;fill:none;stroke:var(--ok);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
