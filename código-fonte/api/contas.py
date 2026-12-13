@@ -4,7 +4,7 @@ import re, secrets
 
 from psycopg import errors
 
-from .banco import um
+from .banco import todos, um
 from .config import SESSAO_CLIENTE_HORAS, SESSAO_HORAS, SHOP_ID
 from .erros import Erro
 from .seguranca import contar_tentativa, hash_senha, senha_confere, tentativa_certa
@@ -108,6 +108,17 @@ def cadastrar_cliente(c, d, ip):
     return abrir_sessao(c, ip, uid, cid, nome, email, "cliente", f["nm_nome"])
 
 
+def servicos_escolhidos(c, pedidos):
+    """Os serviços que o barbeiro marcou no cadastro, conferidos no catálogo."""
+    ids = sorted({int(i) for i in pedidos or []})
+    if not ids:
+        raise Erro(400, "Escolha ao menos um serviço que você faz.")
+    validos = todos(c, "SELECT id FROM tb_servico WHERE id = ANY(%s) AND st_registro = 'ATIVO'", ids)
+    if len(validos) != len(ids):
+        raise Erro(400, "Serviço inválido.")
+    return ids
+
+
 def cadastrar_barbeiro(c, d, ip):
     if not SHOP_ID:
         raise Erro(403, "O cadastro de barbeiro está desativado neste servidor.")
@@ -128,6 +139,7 @@ def cadastrar_barbeiro(c, d, ip):
         raise Erro(400, "Informe um telefone com DDD.")
     if len(senha) < 6:
         raise Erro(400, "A senha precisa de 6+ caracteres.")
+    ids = servicos_escolhidos(c, d.get("servicos"))
     salt, quem = secrets.token_hex(16), (email[:100], ip[:45])
     bid = um(
         c,
@@ -150,12 +162,12 @@ def cadastrar_barbeiro(c, d, ip):
         )["id"]
     except errors.UniqueViolation:
         raise Erro(409, "E-mail já cadastrado.")
-    # Sem serviços e expediente o barbeiro não poderia ser agendado: começa com todos, seg a sáb.
     c.execute(
         """INSERT INTO tb_barbeiro_servico (id_barbeiro, id_servico, cd_login_movimentacao, ip_movimentacao)
-                 SELECT %s, id, %s, %s FROM tb_servico WHERE st_registro = 'ATIVO'""",
-        (bid, *quem),
+                 SELECT %s, id, %s, %s FROM tb_servico WHERE id = ANY(%s)""",
+        (bid, *quem, ids),
     )
+    # Sem expediente o barbeiro não poderia ser agendado: começa de segunda a sábado.
     c.execute(
         """INSERT INTO tb_expediente (id_barbeiro, nr_dia_semana, hr_inicio, hr_fim,
                  cd_login_movimentacao, ip_movimentacao)

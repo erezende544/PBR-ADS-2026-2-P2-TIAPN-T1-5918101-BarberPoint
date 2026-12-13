@@ -92,7 +92,12 @@ class Pedido(BaseHTTPRequestHandler):
         if m == "GET" and s == ["barbeiros"]:
             return 200, todos(
                 c,
-                "SELECT id, nm_nome AS nome FROM tb_barbeiro WHERE st_registro = 'ATIVO' ORDER BY nm_nome",
+                """SELECT b.id, b.nm_nome AS nome,
+                          array_remove(array_agg(s.id_servico), NULL) AS servicos
+                     FROM tb_barbeiro b
+                     LEFT JOIN tb_barbeiro_servico s ON s.id_barbeiro = b.id AND s.st_registro = 'ATIVO'
+                    WHERE b.st_registro = 'ATIVO'
+                    GROUP BY b.id, b.nm_nome ORDER BY b.nm_nome""",
             )
         if m == "GET" and s == ["horarios"]:
             return 200, horarios_do_dia(

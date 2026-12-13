@@ -3,7 +3,7 @@
 import unittest
 from datetime import date
 
-from api import agendamentos, horarios, seguranca
+from api import agendamentos, contas, horarios, seguranca
 from api.erros import Erro
 
 
@@ -82,6 +82,20 @@ class Acoes(unittest.TestCase):
         )
         self.assertIn("INSERT INTO tb_pagamento", banco.comandos[-1][0])
 
+
+
+class ServicosDoBarbeiro(unittest.TestCase):
+    def test_precisa_de_ao_menos_um(self):
+        with self.assertRaises(Erro):
+            contas.servicos_escolhidos(BancoFalso(), [])
+
+    def test_servico_que_nao_existe(self):
+        with self.assertRaises(Erro):
+            contas.servicos_escolhidos(BancoFalso([{"id": 1}]), [1, 99])
+
+    def test_aceita_os_do_catalogo_sem_repetir(self):
+        banco = BancoFalso([{"id": 1}, {"id": 2}])
+        self.assertEqual(contas.servicos_escolhidos(banco, [2, 1, 1]), [1, 2])
 
 if __name__ == "__main__":
     unittest.main()

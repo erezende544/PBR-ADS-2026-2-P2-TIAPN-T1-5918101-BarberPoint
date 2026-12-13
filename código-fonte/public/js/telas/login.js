@@ -1,7 +1,8 @@
 // Entrar e criar conta, para cliente e barbeiro.
-import { S } from "../estado.js";
+import { S, marcados } from "../estado.js";
 import { FORMAS } from "../config.js";
-import { icone, marca, mensagem } from "../componentes.js";
+import { esc } from "../formato.js";
+import { chip, icone, marca, mensagem } from "../componentes.js";
 
 function campo(id, rotulo, tipo, preenchimento, dica) {
   const extra =
@@ -10,6 +11,13 @@ function campo(id, rotulo, tipo, preenchimento, dica) {
   if (tipo == "password")
     entrada = `<div class="senha">${entrada}<button type="button" class="olho" aria-label="Mostrar senha" aria-pressed="false" onclick="A.olho(this)">${icone("olho")}</button></div>`;
   return `<label for="${id}">${rotulo}</label>${entrada}${dica ? `<p class="dica">${dica}</p>` : ""}`;
+}
+
+function servicosDoBarbeiro() {
+  const botoes = S.servicos.map((s) =>
+    chip(marcados().includes(s.id), `A.faz(${s.id})`, esc(s.nome), false, "s"),
+  );
+  return `<p class="rotulo">Serviços que você faz</p><div class="ch">${botoes.join("")}</div>`;
 }
 
 export function telaLogin() {
@@ -32,7 +40,8 @@ export function telaLogin() {
     );
   if (S.reg) {
     campos += campo("w2", "Confirmar senha", "password", "new-password");
-    if (!barbeiro) {
+    if (barbeiro) campos += servicosDoBarbeiro();
+    else {
       const opcoes = FORMAS.map((f) => `<option>${f}</option>`).join("");
       campos += `<label for="fp">Como prefere pagar</label><select id="fp">${opcoes}</select>`;
     }

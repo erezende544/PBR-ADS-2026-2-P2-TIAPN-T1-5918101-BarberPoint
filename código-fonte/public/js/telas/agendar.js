@@ -1,5 +1,5 @@
 // Os quatro passos do agendamento e a barra de resumo.
-import { S, total } from "../estado.js";
+import { S, faz, total } from "../estado.js";
 import { FORMAS, HORARIOS, PASSOS, SERVICOS } from "../config.js";
 import {
   DATA_MAXIMA,
@@ -42,7 +42,10 @@ function passoServicos() {
 }
 
 function passoBarbeiro() {
-  const cartoes = S.barbeiros.map((b) =>
+  const aptos = S.barbeiros.filter((b) => faz(b, S.sel.s));
+  if (!aptos.length)
+    return '<p class="m">Nenhum barbeiro faz todos esses serviços. Volte e escolha menos.</p>';
+  const cartoes = aptos.map((b) =>
     chip(
       S.sel.b == b.id,
       `A.tg('b',${b.id})`,

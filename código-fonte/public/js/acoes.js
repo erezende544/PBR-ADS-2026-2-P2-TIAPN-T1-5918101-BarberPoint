@@ -1,5 +1,5 @@
 // Tudo o que um clique faz. Fica em window.A para os onclick do HTML.
-import { S, entrar, novaSel, sair } from "./estado.js";
+import { S, entrar, faz, marcados, novaSel, sair } from "./estado.js";
 import { api } from "./api.js";
 import { DATA_MAXIMA, HOJE } from "./formato.js";
 import { digitos } from "./telefone.js";
@@ -55,6 +55,7 @@ export const A = {
   acesso(quem) {
     S.quem = quem;
     S.reg = false;
+    S.faz = null;
     A.set("view", "login");
   },
   cash(v) {
@@ -80,12 +81,22 @@ export const A = {
     botao.setAttribute("aria-pressed", ver);
     botao.setAttribute("aria-label", ver ? "Ocultar senha" : "Mostrar senha");
   },
+  faz(id) {
+    const atual = marcados();
+    S.faz = atual.includes(id)
+      ? atual.filter((x) => x != id)
+      : [...atual, id];
+    redesenhar();
+  },
   // Liga ou desliga um serviço; nos demais campos, escolhe um valor.
   tg(campo, v) {
     const s = S.sel;
-    if (campo == "s")
+    if (campo == "s") {
       s.s = s.s.includes(v) ? s.s.filter((x) => x != v) : [...s.s, v];
-    else {
+      // O barbeiro escolhido antes pode não fazer o serviço novo.
+      const escolhido = S.barbeiros.find((b) => b.id == s.b);
+      if (escolhido && !faz(escolhido, s.s)) s.b = s.t = null;
+    } else {
       s[campo] = v;
       if (campo == "b" || campo == "d") s.t = null;
     }
@@ -165,7 +176,11 @@ const gravacoes = {
     };
     const r =
       S.quem == "barbeiro"
-        ? await api("POST", "cadastro", { ...dados, shop: valor("sid") })
+        ? await api("POST", "cadastro", {
+            ...dados,
+            shop: valor("sid"),
+            servicos: marcados(),
+          })
         : await api("POST", "cliente", { ...dados, forma: valor("fp") });
     if (!r.ok) return flash(r.d.erro);
     entrar(r.d);

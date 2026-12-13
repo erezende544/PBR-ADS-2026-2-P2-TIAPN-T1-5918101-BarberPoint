@@ -9,6 +9,7 @@ export const S = {
   force: false,
   tab: "ag",
   reg: false, // tela de login em modo cadastro
+  faz: null, // serviços marcados no cadastro do barbeiro; null são todos
   msg: "",
   done: null, // código do agendamento recém-feito
   servicos: [],
@@ -45,6 +46,7 @@ export const sair = () => {
   S.tab = "ag";
   S.fp = {};
   S.reg = false;
+  S.faz = null;
 };
 
 export const entrar = (conta) => {
@@ -52,6 +54,11 @@ export const entrar = (conta) => {
   S.me = conta;
   S.sel = novaSel();
 };
+
+export const marcados = () => S.faz || S.servicos.map((s) => s.id);
+
+export const faz = (barbeiro, servicos) =>
+  servicos.every((id) => barbeiro.servicos.includes(id));
 
 export const total = () =>
   S.sel.s.reduce(
