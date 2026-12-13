@@ -278,7 +278,7 @@ class H(BaseHTTPRequestHandler):
 
     def usuario_logado(self, c):
         """Dono da sessão: `id` é o do cliente ou o do barbeiro, conforme o `papel`."""
-        return um(c, """SELECT COALESCE(b.id, cl.id) AS id, COALESCE(b.nm_nome, cl.nm_nome) AS nome,
+        u = um(c, """SELECT COALESCE(b.id, cl.id) AS id, COALESCE(b.nm_nome, cl.nm_nome) AS nome,
                    u.ds_email AS email, CASE WHEN b.id IS NULL THEN 'cliente' ELSE 'barbeiro' END AS papel,
                    f.nm_nome AS forma
               FROM tb_sessao s
@@ -288,6 +288,9 @@ class H(BaseHTTPRequestHandler):
               LEFT JOIN tb_forma_pagamento f ON f.id = cl.id_forma_pagamento
              WHERE s.cd_token = %s AND s.dt_hr_expiracao > now() AND s.st_registro = 'ATIVO'
                AND u.st_registro = 'ATIVO' AND COALESCE(b.id, cl.id) IS NOT NULL""", self.token())
+        # A aba diz de quem é a tela: se outra aba trocou de conta, o pedido não vale para a conta nova.
+        conta = self.headers.get("X-Conta")
+        return u if u and conta in (None, f"{u['papel']}:{u['id']}") else None
 
     def exigir(self, c, papel):
         u = self.usuario_logado(c)

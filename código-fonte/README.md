@@ -60,7 +60,8 @@ Barbeiro: `GET /api/agenda?data=` · `POST /api/agendamentos/<codigo>/acao`.
 Os dois, cada um no que é seu: `POST /api/espera/<id>/reservar`.
 
 ## Limitações
-- Depois de 5 senhas ou IDs de barbearia errados, o IP fica bloqueado por 15 minutos. A contagem fica na
+- Depois de 5 senhas ou IDs de barbearia errados, ou 5 cadastros de cliente com telefone ou e-mail já usado,
+  o IP fica bloqueado por 15 minutos. A contagem fica na
   memória e zera quando o servidor reinicia. Atrás de um proxy, todos os acessos contam como um só IP.
 - Não há confirmação de telefone nem de e-mail: alguém pode criar conta com o número de outra pessoa.
 - Telefone que já está no banco sem conta não pode se cadastrar; a barbearia precisa resolver.

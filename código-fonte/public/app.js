@@ -19,7 +19,7 @@ const wa=(ph,m)=>`https://wa.me/55${digits(ph)}?text=${encodeURIComponent(m)}`;
 const names=a=>a.servicos.map(s=>s.nome).join(' + ');
 const past=(d,t)=>{const n=new Date();return d==TODAY&&t<=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')};
 const flash=(m,ok)=>{S.ok=ok;S.msg=m;S.force=true;draw();document.querySelector('.al[role]')?.scrollIntoView({block:'center'})};
-async function api(method,url,body){try{const r=await fetch('/api/'+url,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+async function api(method,url,body){try{const r=await fetch('/api/'+url,{method,headers:{'Content-Type':'application/json',...(S.me?{'X-Conta':S.me.papel+':'+S.me.id}:{})},body:body?JSON.stringify(body):undefined});
 let d=null;try{d=await r.json()}catch(e){}return{ok:r.ok,status:r.status,d}}catch(e){return{ok:false,status:0,d:{erro:'Sem conexão com o servidor.'}}}}
 const A={};
 A.set=(k,v)=>{S[k]=v;S.msg='';S.force=true;draw();scrollTo(0,0);refresh()};
@@ -47,7 +47,7 @@ A.regis=async()=>{if($v('w')!=$v('w2'))return flash('As senhas não conferem.');
 const dados={nome:$v('n'),telefone:digits($v('tel')),email:$v('e'),senha:$v('w')};
 const r=S.quem=='barbeiro'?await api('POST','cadastro',{...dados,shop:$v('sid')}):await api('POST','cliente',{...dados,forma:$v('fp')});
 if(!r.ok)return flash(r.d.erro);entrar(r.d);await refresh();draw()};
-A.out=async()=>{await api('POST','logout');sair();S.view='home';S.force=true;draw()};
+A.out=async()=>{const r=await api('POST','logout');if(!r.ok)return flash('Não foi possível sair. Tente de novo.');sair();S.view='home';S.force=true;draw()};
 // Sessão vencida leva de volta ao login.
 const expirou=()=>{S.quem=S.me.papel;sair();S.view='login';flash('Sua sessão terminou. Entre de novo.')};
 const falhou=r=>r.status==401&&S.me?expirou():flash(r.d.erro);
@@ -117,7 +117,7 @@ function guest(){const mine=S.meus.agendamentos,wl=S.meus.espera;let top='';
 mine.filter(a=>['pendente','confirmado'].includes(a.status)&&(a.data==TODAY||a.data==TOM)).forEach(a=>top+=`<div class="al">Lembrete: ${a.data==TODAY?'hoje':'amanhã'} às ${a.hora} com ${E(a.barbeiro)} (${names(a)}).</div>`);
 wl.filter(w=>w.livre&&!past(w.data,w.hora)).forEach(w=>top+=`<div class="al"><span>Vaga liberada: ${fd(w.data)} às ${w.hora}.</span><button class="p s" onclick="A.take('${w.id}')">Reservar agora</button></div>`);
 let h;
-if(S.done)h=`<div class="box done"><svg class="visto" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l8 8 15-17"/></svg>${head('Agendamento enviado','O barbeiro vai confirmar em breve.')}<p class="code">${S.done}</p><p class="m">Acompanhe o status em Meus agendamentos.</p><button class="p" onclick="S.done=null;A.set('tab','me')">Ver meus agendamentos</button></div>`;
+if(S.done)h=`<div class="box done"><svg class="visto" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l8 8 15-17"/></svg>${head('Agendamento enviado','O barbeiro vai confirmar em breve.')}${msg()}<p class="code">${S.done}</p><p class="m">Acompanhe o status em Meus agendamentos.</p><button class="p" onclick="S.done=null;A.set('tab','me')">Ver meus agendamentos</button></div>`;
 else if(S.tab=='ag')h=wizard();
 else{h=head('Meus agendamentos','O status muda conforme o barbeiro avança.',`<button class="p" onclick="A.set('tab','ag')">Novo agendamento</button>`)+msg();
 h+=mine.length?`<ul class="list">${[...mine].sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora)).map(card).join('')}</ul>`:'<p class="m">Você ainda não tem agendamentos.</p>';
