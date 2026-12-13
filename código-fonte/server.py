@@ -1,47 +1,48 @@
-"""Barber Point - back-end (Python 3, sem dependências externas).
-Serve o front-end estático e uma API JSON sobre um banco relacional SQLite.
-Uso: python3 server.py   ->  http://localhost:8000
+"""Barber Point - back-end (Python 3 + PostgreSQL).
+Serve o front-end estático e uma API JSON sobre o banco criado por db/03_ddl.sql.
+Uso: defina DATABASE_URL (ambiente ou .env) e rode  python server.py  ->  http://localhost:8000
 """
-import hashlib, json, os, re, secrets, sqlite3
-from datetime import datetime
+import hashlib, hmac, json, os, re, secrets, sys
+from datetime import datetime, timedelta
+from decimal import Decimal
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import psycopg
+from psycopg import errors
+from psycopg.rows import dict_row
+
 BASE = Path(__file__).parent
-DB_PATH = os.environ.get("DB_PATH", str(BASE / "db" / "barberpoint.db"))
-SHOP_ID = os.environ.get("SHOP_ID") or secrets.token_hex(8)        # código para cadastrar barbeiros
-TAXA = float(os.environ.get("TAXA", "0.20"))          # taxa da barbearia (20%)
+
+
+def carregar_env():
+    arquivo = BASE / ".env"
+    if arquivo.is_file():
+        for linha in arquivo.read_text(encoding="utf-8").splitlines():
+            chave, sep, valor = linha.partition("=")
+            if sep and not chave.strip().startswith("#") and valor.strip():
+                os.environ.setdefault(chave.strip(), valor.strip().strip('"'))
+
+
+carregar_env()
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
+SHOP_ID = os.environ.get("SHOP_ID", "")          # código para cadastrar barbeiros; vazio desliga o cadastro
+TAXA = float(os.environ.get("TAXA", "0.20"))     # taxa da barbearia (20%)
 PORT = int(os.environ.get("PORT", "8000"))
+
+FUSO = "America/Sao_Paulo"
 HORAS = [f"{h:02d}:{m}" for h in range(9, 18) for m in ("00", "30")]
-ATIVOS = ("pendente", "confirmado", "concluído")
 ALFA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+SESSAO_HORAS = 8
+# Sem coluna de código na lista de espera, o ID público leva uma assinatura para não ser adivinhado.
+CHAVE_LISTA = hashlib.sha256(b"lista-de-espera|" + DATABASE_URL.encode()).digest()
 
-
-def conectar():
-    c = sqlite3.connect(DB_PATH)
-    c.row_factory = sqlite3.Row
-    c.execute("PRAGMA foreign_keys = ON")
-    return c
-
-
-def hash_senha(senha, salt):
-    return hashlib.pbkdf2_hmac("sha256", senha.encode(), bytes.fromhex(salt), 120_000).hex()
-
-
-def iniciar_banco():
-    Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
-    with conectar() as c:
-        c.executescript((BASE / "db" / "schema.sql").read_text(encoding="utf-8"))
-        if not c.execute("SELECT 1 FROM servico").fetchone():
-            c.executemany("INSERT INTO servico(nome, preco) VALUES (?,?)",
-                          [("Corte de cabelo", 40), ("Barba", 30), ("Lavagem", 20), ("Tintura", 80)])
-            c.executemany("INSERT INTO forma_pagamento(nome) VALUES (?)", [("Pix",), ("Cartão",), ("Dinheiro",)])
-            for nome, email in [("Carlos", "carlos@bp.com"), ("Rafael", "rafael@bp.com"), ("Diego", "diego@bp.com")]:
-                salt = secrets.token_hex(16)
-                c.execute("INSERT INTO barbeiro(nome,email,senha_hash,salt) VALUES (?,?,?,?)",
-                          (nome, email, hash_senha(os.environ.get("SENHA_TESTE") or secrets.token_urlsafe(12), salt), salt))
+SITUACOES = {"PENDENTE": "pendente", "CONFIRMADO": "confirmado", "CONCLUIDO": "concluído",
+             "CANCELADO": "cancelado", "RECUSADO": "recusado", "FALTOU": "faltou"}
+ATIVOS = ["PENDENTE", "CONFIRMADO", "CONCLUIDO"]
+PAGAMENTOS = {None: "aguardando", "LIBERADO": "liberado", "PAGO": "pago"}
 
 
 class Erro(Exception):
@@ -49,97 +50,242 @@ class Erro(Exception):
         self.status, self.msg = status, msg
 
 
+def conectar():
+    # prepare_threshold=None: compatível com o pooler de transação do Supabase.
+    return psycopg.connect(DATABASE_URL, row_factory=dict_row, prepare_threshold=None)
+
+
+def um(c, sql, *args):
+    return c.execute(sql, args).fetchone()
+
+
+def todos(c, sql, *args):
+    return c.execute(sql, args).fetchall()
+
+
+def hash_senha(senha, salt):
+    return hashlib.pbkdf2_hmac("sha256", senha.encode(), bytes.fromhex(salt), 120_000).hex()
+
+
+def senha_confere(senha, usuario):
+    try:
+        return secrets.compare_digest(usuario["ds_senha_hash"], hash_senha(senha, usuario["ds_salt"]))
+    except ValueError:      # usuários dos dados de teste não têm hash válido
+        return False
+
+
+def validar_data(data):
+    try:
+        return datetime.strptime(data, "%Y-%m-%d").date()
+    except ValueError:
+        raise Erro(400, "Data inválida.")
+
+
+def id_publico(n):
+    return f"{n}.{hmac.new(CHAVE_LISTA, str(n).encode(), hashlib.sha256).hexdigest()[:20]}"
+
+
+def id_da_lista(publico):
+    n = publico.partition(".")[0]
+    if not n.isdigit() or not hmac.compare_digest(id_publico(int(n)).encode(), publico.encode()):
+        raise Erro(404, "Item não encontrado.")
+    return int(n)
+
+
 def agendamento_dict(c, codigo):
-    r = c.execute("""SELECT a.*, cl.nome AS cliente, cl.telefone, b.nome AS barbeiro, f.nome AS forma
-        FROM agendamento a JOIN cliente cl ON cl.id=a.cliente_id JOIN barbeiro b ON b.id=a.barbeiro_id
-        JOIN forma_pagamento f ON f.id=a.forma_pagamento_id WHERE a.codigo=?""", (codigo,)).fetchone()
+    r = um(c, """
+        SELECT a.id, a.id_barbeiro, a.dc_situacao, a.nm_atendido, a.vl_troco_para,
+               to_char(a.dt_hr_inicio AT TIME ZONE %s, 'YYYY-MM-DD') AS data,
+               to_char(a.dt_hr_inicio AT TIME ZONE %s, 'HH24:MI') AS hora,
+               cl.nm_nome AS cliente, cl.nr_telefone AS telefone, b.nm_nome AS barbeiro,
+               f.nm_nome AS forma, p.dc_situacao AS pagamento
+          FROM tb_agendamento a
+          JOIN tb_cliente cl ON cl.id = a.id_cliente
+          JOIN tb_barbeiro b ON b.id = a.id_barbeiro
+          JOIN tb_forma_pagamento f ON f.id = a.id_forma_pagamento
+          LEFT JOIN tb_pagamento p ON p.id_agendamento = a.id AND p.st_registro <> 'EXCLUIDO'
+         WHERE a.cd_agendamento = %s AND a.st_registro <> 'EXCLUIDO'""", FUSO, FUSO, codigo)
     if not r:
         return None
-    sv = [dict(s) for s in c.execute("""SELECT s.id, s.nome, x.preco_cobrado AS preco FROM agendamento_servico x
-        JOIN servico s ON s.id=x.servico_id WHERE x.agendamento_codigo=?""", (codigo,))]
-    return {"codigo": codigo, "cliente": r["cliente"], "telefone": r["telefone"], "barbeiro_id": r["barbeiro_id"],
-            "barbeiro": r["barbeiro"], "data": r["data"], "hora": r["hora"], "status": r["status"], "forma": r["forma"],
-            "troco_para": r["troco_para"], "pagamento": r["pagamento_status"], "servicos": sv,
+    sv = todos(c, """SELECT s.id, s.nm_nome AS nome, x.vl_preco_cobrado AS preco FROM tb_agendamento_servico x
+        JOIN tb_servico s ON s.id = x.id_servico
+        WHERE x.id_agendamento = %s AND x.st_registro <> 'EXCLUIDO' ORDER BY s.id""", r["id"])
+    return {"id": r["id"], "codigo": codigo, "cliente": r["cliente"], "telefone": r["telefone"],
+            "atendido": r["nm_atendido"], "barbeiro_id": r["id_barbeiro"], "barbeiro": r["barbeiro"],
+            "data": r["data"], "hora": r["hora"], "status": SITUACOES[r["dc_situacao"]], "forma": r["forma"],
+            "troco_para": r["vl_troco_para"], "pagamento": PAGAMENTOS[r["pagamento"]], "servicos": sv,
             "total": sum(s["preco"] for s in sv)}
+
+
+def intervalos_ocupados(c, barbeiro_id, data):
+    """Horários (início, fim) dos atendimentos ativos do barbeiro no dia, como 'HH:MM'."""
+    return [(r["ini"], r["fim"]) for r in todos(c, """
+        SELECT to_char(dt_hr_inicio AT TIME ZONE %s, 'HH24:MI') AS ini,
+               to_char(dt_hr_fim AT TIME ZONE %s, 'HH24:MI') AS fim
+          FROM tb_agendamento
+         WHERE id_barbeiro = %s AND dc_situacao = ANY(%s) AND st_registro <> 'EXCLUIDO'
+           AND (dt_hr_inicio AT TIME ZONE %s)::date = %s""", FUSO, FUSO, barbeiro_id, ATIVOS, FUSO, data)]
+
+
+def expediente(c, barbeiro_id, data):
+    return [(r["ini"], r["fim"]) for r in todos(c, """
+        SELECT to_char(hr_inicio, 'HH24:MI') AS ini, to_char(hr_fim, 'HH24:MI') AS fim FROM tb_expediente
+         WHERE id_barbeiro = %s AND nr_dia_semana = %s AND st_registro = 'ATIVO'""",
+        barbeiro_id, data.isoweekday())]
+
+
+def somar(hora, minutos):
+    return (datetime.strptime(hora, "%H:%M") + timedelta(minutes=minutos)).strftime("%H:%M")
+
+
+def horarios_do_dia(c, barbeiro_id, data):
+    periodos, ocupados = expediente(c, barbeiro_id, data), intervalos_ocupados(c, barbeiro_id, data)
+    dentro = [t for t in HORAS if any(i <= t and somar(t, 30) <= f for i, f in periodos)]
+    return {"ocupados": [t for t in dentro if any(i < somar(t, 30) and t < f for i, f in ocupados)],
+            "fora": [t for t in HORAS if t not in dentro]}
 
 
 def validar_reserva(c, d):
     nome = str(d.get("nome", "")).strip()
+    atendido = str(d.get("atendido") or "").strip() or None
     tel = re.sub(r"\D", "", str(d.get("telefone", "")))
     if len(nome) < 2 or len(nome) > 60: raise Erro(400, "Informe seu nome.")
+    if atendido and len(atendido) > 60: raise Erro(400, "Nome de quem será atendido muito longo.")
     if len(tel) not in (10, 11): raise Erro(400, "Informe um telefone com DDD.")
     ids = sorted({int(i) for i in d.get("servicos", [])})
-    precos = {r["id"]: r["preco"] for r in c.execute("SELECT id, preco FROM servico")}
-    if not ids or any(i not in precos for i in ids): raise Erro(400, "Escolha ao menos um serviço válido.")
-    f = c.execute("SELECT id FROM forma_pagamento WHERE nome=?", (d.get("forma"),)).fetchone()
+    servicos = todos(c, """SELECT id, vl_preco, nr_duracao_minutos FROM tb_servico
+                            WHERE id = ANY(%s) AND st_registro = 'ATIVO' ORDER BY id""", ids)
+    if not ids or len(servicos) != len(ids): raise Erro(400, "Escolha ao menos um serviço válido.")
+    f = um(c, "SELECT id FROM tb_forma_pagamento WHERE nm_nome = %s AND st_registro = 'ATIVO'", d.get("forma"))
     if not f: raise Erro(400, "Forma de pagamento inválida.")
-    if not c.execute("SELECT 1 FROM barbeiro WHERE id=?", (d.get("barbeiro_id"),)).fetchone(): raise Erro(400, "Barbeiro inválido.")
+    barb = int(d.get("barbeiro_id") or 0)
+    if not um(c, "SELECT 1 FROM tb_barbeiro WHERE id = %s AND st_registro = 'ATIVO'", barb):
+        raise Erro(400, "Barbeiro inválido.")
+    faz = um(c, """SELECT count(*) AS n FROM tb_barbeiro_servico
+                    WHERE id_barbeiro = %s AND id_servico = ANY(%s) AND st_registro = 'ATIVO'""", barb, ids)["n"]
+    if faz != len(ids): raise Erro(400, "Esse barbeiro não faz todos os serviços escolhidos.")
     data, hora = str(d.get("data", "")), str(d.get("hora", ""))
-    try: dt = datetime.strptime(data + " " + hora, "%Y-%m-%d %H:%M")
-    except ValueError: raise Erro(400, "Data ou horário inválido.")
-    if hora not in HORAS or dt.weekday() == 6: raise Erro(400, "Horário fora do expediente.")
+    dia = validar_data(data)
+    fim = somar(hora, sum(s["nr_duracao_minutos"] for s in servicos)) if hora in HORAS else ""
+    if not any(i <= hora and fim <= f_ and fim > hora for i, f_ in expediente(c, barb, dia)):
+        raise Erro(400, "O atendimento não cabe no expediente nesse horário.")
     troco = d.get("troco_para")
-    troco = float(troco) if troco not in (None, "") else None
-    total = sum(precos[i] for i in ids)
+    troco = Decimal(str(float(troco))) if troco not in (None, "") else None
     if d.get("forma") != "Dinheiro": troco = None
+    total = sum(s["vl_preco"] for s in servicos)
     if troco is not None and troco < total: raise Erro(400, "O valor para o troco precisa ser maior ou igual ao total.")
-    return nome, tel, ids, precos, f["id"], int(d["barbeiro_id"]), data, hora, troco, dt
+    return {"nome": nome, "atendido": atendido, "tel": tel, "servicos": servicos, "forma_id": f["id"],
+            "barbeiro_id": barb, "inicio": f"{data} {hora}", "data": dia, "hora": hora, "fim": fim, "troco": troco}
 
 
-def upsert_cliente(c, nome, tel):
-    r = c.execute("SELECT id FROM cliente WHERE telefone=?", (tel,)).fetchone()
-    if r:
-        c.execute("UPDATE cliente SET nome=? WHERE id=?", (nome, r["id"]))
-        return r["id"]
-    return c.execute("INSERT INTO cliente(nome, telefone) VALUES (?,?)", (nome, tel)).lastrowid
+def upsert_cliente(c, nome, tel, quem):
+    r = um(c, """INSERT INTO tb_cliente (nm_nome, nr_telefone, cd_login_movimentacao, ip_movimentacao)
+                 VALUES (%s, %s, %s, %s)
+                 ON CONFLICT (nr_telefone) WHERE st_registro <> 'EXCLUIDO'
+                 DO UPDATE SET nm_nome = excluded.nm_nome,
+                               cd_login_movimentacao = excluded.cd_login_movimentacao,
+                               ip_movimentacao = excluded.ip_movimentacao
+                 WHERE tb_cliente.nm_nome IS DISTINCT FROM excluded.nm_nome
+                 RETURNING id""", nome, tel, *quem)
+    return (r or um(c, "SELECT id FROM tb_cliente WHERE nr_telefone = %s AND st_registro <> 'EXCLUIDO'", tel))["id"]
 
 
-def criar_agendamento(c, d, checar_passado=True):
-    nome, tel, ids, precos, forma_id, barb, data, hora, troco, dt = validar_reserva(c, d)
-    if checar_passado and dt <= datetime.now(): raise Erro(400, "Esse horário já passou.")
-    cid = upsert_cliente(c, nome, tel)
-    codigo = "".join(secrets.choice(ALFA) for _ in range(8))
-    try:
-        c.execute("""INSERT INTO agendamento(codigo,cliente_id,barbeiro_id,data,hora,forma_pagamento_id,troco_para)
-                     VALUES (?,?,?,?,?,?,?)""", (codigo, cid, barb, data, hora, forma_id, troco))
-    except sqlite3.IntegrityError:
-        raise Erro(409, "Esse horário acabou de ser ocupado. Escolha outro ou entre na lista de espera.")
-    c.executemany("INSERT INTO agendamento_servico VALUES (?,?,?)", [(codigo, i, precos[i]) for i in ids])
-    return codigo
+def criar_agendamento(c, d, quem):
+    """Grava o agendamento e os serviços na mesma transação. Devolve (id, código)."""
+    v = validar_reserva(c, d)
+    if um(c, "SELECT %s::timestamp AT TIME ZONE %s <= now() AS passou", v["inicio"], FUSO)["passou"]:
+        raise Erro(400, "Esse horário já passou.")
+    cliente = upsert_cliente(c, v["nome"], v["tel"], quem)
+    for _ in range(5):
+        codigo = "".join(secrets.choice(ALFA) for _ in range(8))
+        try:
+            with c.transaction():
+                aid = um(c, """
+                    INSERT INTO tb_agendamento (cd_agendamento, id_cliente, id_barbeiro, id_forma_pagamento,
+                           dt_hr_inicio, nm_atendido, vl_troco_para, cd_login_movimentacao, ip_movimentacao)
+                    VALUES (%s, %s, %s, %s, %s::timestamp AT TIME ZONE %s, %s, %s, %s, %s) RETURNING id""",
+                    codigo, cliente, v["barbeiro_id"], v["forma_id"], v["inicio"], FUSO,
+                    v["atendido"], v["troco"], *quem)["id"]
+                for s in v["servicos"]:
+                    c.execute("""INSERT INTO tb_agendamento_servico (id_agendamento, id_servico, vl_preco_cobrado,
+                                 nr_duracao_minutos, cd_login_movimentacao, ip_movimentacao)
+                                 VALUES (%s, %s, %s, %s, %s, %s)""",
+                              (aid, s["id"], s["vl_preco"], s["nr_duracao_minutos"], *quem))
+            return aid, codigo
+        except errors.ExclusionViolation:
+            raise Erro(409, "Esse horário acabou de ser ocupado. Escolha outro ou entre na lista de espera.")
+        except errors.UniqueViolation:
+            continue
+    raise Erro(500, "Não foi possível gerar o código. Tente de novo.")
 
 
-def espera_dict(c, eid):
-    r = c.execute("""SELECT e.*, cl.nome AS cliente, cl.telefone, f.nome AS forma FROM lista_espera e
-        JOIN cliente cl ON cl.id=e.cliente_id JOIN forma_pagamento f ON f.id=e.forma_pagamento_id WHERE e.id=?""", (eid,)).fetchone()
-    if not r: return None
-    sv = [dict(s) for s in c.execute("""SELECT s.id, s.nome, s.preco FROM lista_espera_servico x JOIN servico s ON s.id=x.servico_id
-        WHERE x.espera_id=?""", (eid,))]
-    ocupado = c.execute(f"SELECT 1 FROM agendamento WHERE barbeiro_id=? AND data=? AND hora=? AND status IN {ATIVOS}",
-                        (r["barbeiro_id"], r["data"], r["hora"])).fetchone()
-    return {"id": eid, "cliente": r["cliente"], "telefone": r["telefone"], "barbeiro_id": r["barbeiro_id"], "data": r["data"],
-            "hora": r["hora"], "forma": r["forma"], "troco_para": r["troco_para"], "servicos": sv, "livre": not ocupado}
+def entrar_na_lista(c, d, quem):
+    v = validar_reserva(c, d)
+    cliente = upsert_cliente(c, v["nome"], v["tel"], quem)
+    eid = um(c, """INSERT INTO tb_lista_espera (id_cliente, id_barbeiro, id_forma_pagamento, dt_hr_desejada,
+                   nm_atendido, vl_troco_para, cd_login_movimentacao, ip_movimentacao)
+                   VALUES (%s, %s, %s, %s::timestamp AT TIME ZONE %s, %s, %s, %s, %s) RETURNING id""",
+             cliente, v["barbeiro_id"], v["forma_id"], v["inicio"], FUSO, v["atendido"], v["troco"], *quem)["id"]
+    for s in v["servicos"]:
+        c.execute("""INSERT INTO tb_lista_espera_servico (id_lista_espera, id_servico, cd_login_movimentacao,
+                     ip_movimentacao) VALUES (%s, %s, %s, %s)""", (eid, s["id"], *quem))
+    return id_publico(eid)
+
+
+def espera_dict(c, eid, travar=False):
+    """Entrada da lista que ainda está aguardando, ou None."""
+    r = um(c, """
+        SELECT e.id, e.id_barbeiro, e.nm_atendido, e.vl_troco_para,
+               to_char(e.dt_hr_desejada AT TIME ZONE %s, 'YYYY-MM-DD') AS data,
+               to_char(e.dt_hr_desejada AT TIME ZONE %s, 'HH24:MI') AS hora,
+               cl.nm_nome AS cliente, cl.nr_telefone AS telefone, f.nm_nome AS forma
+          FROM tb_lista_espera e
+          JOIN tb_cliente cl ON cl.id = e.id_cliente
+          JOIN tb_forma_pagamento f ON f.id = e.id_forma_pagamento
+         WHERE e.id = %s AND e.dc_situacao = 'AGUARDANDO' AND e.st_registro <> 'EXCLUIDO'"""
+        + (" FOR UPDATE OF e" if travar else ""), FUSO, FUSO, eid)
+    if not r:
+        return None
+    sv = todos(c, """SELECT s.id, s.nm_nome AS nome, s.vl_preco AS preco, s.nr_duracao_minutos AS minutos
+        FROM tb_lista_espera_servico x JOIN tb_servico s ON s.id = x.id_servico
+        WHERE x.id_lista_espera = %s AND x.st_registro <> 'EXCLUIDO' ORDER BY s.id""", eid)
+    fim = somar(r["hora"], sum(s["minutos"] for s in sv))
+    ocupado = any(i < fim and r["hora"] < f for i, f in intervalos_ocupados(c, r["id_barbeiro"], r["data"]))
+    return {"id": id_publico(eid), "cliente": r["cliente"], "telefone": r["telefone"], "atendido": r["nm_atendido"],
+            "barbeiro_id": r["id_barbeiro"], "data": r["data"], "hora": r["hora"], "forma": r["forma"],
+            "troco_para": r["vl_troco_para"], "servicos": sv, "livre": not ocupado}
 
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
     def enviar(self, status, obj, extra=None):
-        body = json.dumps(obj, ensure_ascii=False).encode()
+        body = json.dumps(obj, ensure_ascii=False, default=float).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         for k, v in (extra or {}).items(): self.send_header(k, v)
         self.end_headers(); self.wfile.write(body)
 
-    def barbeiro_logado(self, c):
+    def token(self):
         ck = cookies.SimpleCookie(self.headers.get("Cookie", ""))
-        t = ck["bp_sess"].value if "bp_sess" in ck else ""
-        return c.execute("""SELECT b.id, b.nome FROM sessao s JOIN barbeiro b ON b.id=s.barbeiro_id WHERE s.token=?""", (t,)).fetchone()
+        return ck["bp_sess"].value if "bp_sess" in ck else ""
+
+    def barbeiro_logado(self, c):
+        return um(c, """SELECT b.id, b.nm_nome AS nome, u.ds_email AS email FROM tb_sessao s
+            JOIN tb_usuario u ON u.id = s.id_usuario JOIN tb_barbeiro b ON b.id = u.id_barbeiro
+            WHERE s.cd_token = %s AND s.dt_hr_expiracao > now() AND s.st_registro = 'ATIVO'
+              AND u.st_registro = 'ATIVO' AND b.st_registro = 'ATIVO'""", self.token())
 
     def exigir_barbeiro(self, c):
         b = self.barbeiro_logado(c)
         if not b: raise Erro(401, "Faça login como barbeiro.")
         return b
+
+    def quem(self, c):
+        """Login e IP gravados na auditoria."""
+        b = self.barbeiro_logado(c)
+        return (b["email"][:100] if b else None, self.client_address[0][:45])
 
     def tratar(self, metodo):
         u = urlparse(self.path); p = u.path; qs = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -156,95 +302,154 @@ class H(BaseHTTPRequestHandler):
         if r is not None: self.enviar(*r)
 
     def rota(self, c, m, s, qs, d):
-        if m == "GET" and s == ["servicos"]: return 200, [dict(r) for r in c.execute("SELECT id,nome,preco FROM servico")]
-        if m == "GET" and s == ["barbeiros"]: return 200, [dict(r) for r in c.execute("SELECT id,nome FROM barbeiro ORDER BY nome")]
+        if m == "GET" and s == ["servicos"]:
+            return 200, todos(c, """SELECT id, nm_nome AS nome, vl_preco AS preco FROM tb_servico
+                                     WHERE st_registro = 'ATIVO' ORDER BY id""")
+        if m == "GET" and s == ["barbeiros"]:
+            return 200, todos(c, "SELECT id, nm_nome AS nome FROM tb_barbeiro WHERE st_registro = 'ATIVO' ORDER BY nm_nome")
         if m == "GET" and s == ["horarios"]:
-            r = c.execute(f"SELECT hora FROM agendamento WHERE barbeiro_id=? AND data=? AND status IN {ATIVOS}", (qs.get("barbeiro"), qs.get("data")))
-            return 200, [x["hora"] for x in r]
+            return 200, horarios_do_dia(c, int(qs.get("barbeiro", 0)), validar_data(qs.get("data", "")))
         if m == "POST" and s == ["agendamentos"]:
-            return 201, {"codigo": criar_agendamento(c, d)}
+            return 201, {"codigo": criar_agendamento(c, d, self.quem(c))[1]}
         if s[0] == "agendamentos" and len(s) >= 2:
             cod = s[1].upper()
+            c.execute("SELECT 1 FROM tb_agendamento WHERE cd_agendamento = %s FOR UPDATE", (cod,))
             a = agendamento_dict(c, cod)
-            if m == "GET" and len(s) == 2:
-                if not a: raise Erro(404, "Código não encontrado.")
-                return 200, a
             if not a: raise Erro(404, "Código não encontrado.")
+            if m == "GET" and len(s) == 2: return 200, a
             if m == "POST" and s[2:] == ["cancelar"]:   # cliente cancela com o código
                 if a["status"] not in ("pendente", "confirmado"): raise Erro(400, "Este agendamento não pode ser cancelado.")
-                c.execute("UPDATE agendamento SET status='cancelado' WHERE codigo=?", (cod,)); return 200, {"ok": True}
+                self.mudar_situacao(c, a, "CANCELADO", self.quem(c)); return 200, {"ok": True}
             if m == "POST" and s[2:] == ["acao"]:       # ações do barbeiro
                 b = self.exigir_barbeiro(c)
                 if a["barbeiro_id"] != b["id"]: raise Erro(403, "Este agendamento é de outro barbeiro.")
-                self.acao(c, a, d.get("acao")); return 200, {"ok": True}
+                self.acao(c, a, d.get("acao"), d.get("forma")); return 200, {"ok": True}
         if m == "POST" and s == ["espera"]:
-            nome, tel, ids, _, forma_id, barb, data, hora, troco, _dt = validar_reserva(c, d)
-            eid = "".join(secrets.choice(ALFA) for _ in range(10))
-            c.execute("INSERT INTO lista_espera VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)", (eid, upsert_cliente(c, nome, tel), barb, data, hora, forma_id, troco))
-            c.executemany("INSERT INTO lista_espera_servico VALUES (?,?)", [(eid, i) for i in ids]); return 201, {"id": eid}
+            return 201, {"id": entrar_na_lista(c, d, self.quem(c))}
         if s[0] == "espera" and len(s) >= 2:
-            e = espera_dict(c, s[1])
+            eid = id_da_lista(s[1])
+            e = espera_dict(c, eid, travar=m != "GET")
             if not e: raise Erro(404, "Item não encontrado.")
             if m == "GET": return 200, e
-            if m == "DELETE": c.execute("DELETE FROM lista_espera WHERE id=?", (s[1],)); return 200, {"ok": True}
+            login, ip = self.quem(c)
+            if m == "DELETE":
+                c.execute("""UPDATE tb_lista_espera SET dc_situacao = 'DESISTIU', cd_login_movimentacao = %s,
+                             ip_movimentacao = %s WHERE id = %s""", (login, ip, eid))
+                return 200, {"ok": True}
             if m == "POST" and s[2:] == ["reservar"]:
-                cod = criar_agendamento(c, {"nome": e["cliente"], "telefone": e["telefone"], "barbeiro_id": e["barbeiro_id"], "data": e["data"],
-                                            "hora": e["hora"], "servicos": [x["id"] for x in e["servicos"]], "forma": e["forma"], "troco_para": e["troco_para"]})
-                c.execute("DELETE FROM lista_espera WHERE id=?", (s[1],)); return 201, {"codigo": cod}
+                aid, cod = criar_agendamento(c, {
+                    "nome": e["cliente"], "telefone": e["telefone"], "atendido": e["atendido"],
+                    "barbeiro_id": e["barbeiro_id"], "data": e["data"], "hora": e["hora"],
+                    "servicos": [x["id"] for x in e["servicos"]], "forma": e["forma"],
+                    "troco_para": e["troco_para"]}, (login, ip))
+                c.execute("""UPDATE tb_lista_espera SET dc_situacao = 'ATENDIDA', id_agendamento = %s,
+                             cd_login_movimentacao = %s, ip_movimentacao = %s WHERE id = %s""", (aid, login, ip, eid))
+                return 201, {"codigo": cod}
         if m == "POST" and s == ["cadastro"]:
-            if d.get("shop") != SHOP_ID: raise Erro(403, "ID da barbearia inválido.")
-            nome, email, senha = str(d.get("nome", "")).strip(), str(d.get("email", "")).strip().lower(), str(d.get("senha", ""))
-            if not nome or not re.match(r"^\S+@\S+\.\S+$", email): raise Erro(400, "Informe nome e e-mail válidos.")
-            if len(senha) < 6: raise Erro(400, "A senha precisa de 6+ caracteres.")
-            salt = secrets.token_hex(16)
-            try: bid = c.execute("INSERT INTO barbeiro(nome,email,senha_hash,salt) VALUES (?,?,?,?)", (nome, email, hash_senha(senha, salt), salt)).lastrowid
-            except sqlite3.IntegrityError: raise Erro(409, "E-mail já cadastrado.")
-            return self.abrir_sessao(c, bid, nome)
+            return self.cadastrar(c, d)
         if m == "POST" and s == ["login"]:
-            r = c.execute("SELECT * FROM barbeiro WHERE email=?", (str(d.get("email", "")).strip().lower(),)).fetchone()
-            if not r or not secrets.compare_digest(r["senha_hash"], hash_senha(str(d.get("senha", "")), r["salt"])): raise Erro(401, "E-mail ou senha incorretos.")
-            return self.abrir_sessao(c, r["id"], r["nome"])
+            u = um(c, """SELECT u.id, u.ds_email, u.ds_senha_hash, u.ds_salt, b.id AS barbeiro_id, b.nm_nome AS nome
+                FROM tb_usuario u JOIN tb_barbeiro b ON b.id = u.id_barbeiro
+                WHERE lower(u.ds_email) = lower(%s) AND u.st_registro = 'ATIVO' AND b.st_registro = 'ATIVO'""",
+                str(d.get("email", "")).strip())
+            if not u or not senha_confere(str(d.get("senha", "")), u): raise Erro(401, "E-mail ou senha incorretos.")
+            return self.abrir_sessao(c, u["id"], u["barbeiro_id"], u["nome"], u["ds_email"])
         if m == "POST" and s == ["logout"]:
-            ck = cookies.SimpleCookie(self.headers.get("Cookie", ""))
-            if "bp_sess" in ck: c.execute("DELETE FROM sessao WHERE token=?", (ck["bp_sess"].value,))
+            c.execute("DELETE FROM tb_sessao WHERE cd_token = %s", (self.token(),))
             return 200, {"ok": True}
         if m == "GET" and s == ["me"]:
             b = self.barbeiro_logado(c); return 200, ({"id": b["id"], "nome": b["nome"]} if b else None)
         if m == "GET" and s == ["agenda"]:
-            b = self.exigir_barbeiro(c); data = qs.get("data", "")
-            cods = [r["codigo"] for r in c.execute("SELECT codigo FROM agendamento WHERE barbeiro_id=? AND data=? ORDER BY hora", (b["id"], data))]
-            ags = [agendamento_dict(c, x) for x in cods]
-            esp = [espera_dict(c, r["id"]) for r in c.execute("SELECT id FROM lista_espera WHERE barbeiro_id=? AND data=? ORDER BY hora", (b["id"], data))]
-            rs = c.execute("""SELECT COALESCE(SUM(p.valor_bruto),0) bruto, COALESCE(SUM(p.valor_taxa),0) taxa, COALESCE(SUM(p.valor_liquido),0) liq
-                FROM pagamento p JOIN agendamento a ON a.codigo=p.agendamento_codigo WHERE a.barbeiro_id=? AND a.data=?""", (b["id"], data)).fetchone()
-            return 200, {"agendamentos": ags, "espera": esp, "ocupados": sum(1 for a in ags if a["status"] in ATIVOS),
-                         "resumo": {"bruto": rs["bruto"], "taxa": rs["taxa"], "liquido": rs["liq"], "taxa_percentual": TAXA}}
+            return 200, self.agenda(c, validar_data(qs.get("data", "")))
         raise Erro(404, "Rota não encontrada.")
 
-    def abrir_sessao(self, c, bid, nome):
-        t = secrets.token_urlsafe(32)
-        c.execute("INSERT INTO sessao(token, barbeiro_id) VALUES (?,?)", (t, bid))
-        return 200, {"id": bid, "nome": nome}, {"Set-Cookie": f"bp_sess={t}; Path=/; HttpOnly; SameSite=Lax"}
+    def agenda(self, c, data):
+        b = self.exigir_barbeiro(c)
+        cods = [r["cd_agendamento"] for r in todos(c, """SELECT cd_agendamento FROM tb_agendamento
+            WHERE id_barbeiro = %s AND (dt_hr_inicio AT TIME ZONE %s)::date = %s AND st_registro <> 'EXCLUIDO'
+            ORDER BY dt_hr_inicio""", b["id"], FUSO, data)]
+        ags = [agendamento_dict(c, x) for x in cods]
+        esp = [espera_dict(c, r["id"]) for r in todos(c, """SELECT id FROM tb_lista_espera
+            WHERE id_barbeiro = %s AND (dt_hr_desejada AT TIME ZONE %s)::date = %s AND dc_situacao = 'AGUARDANDO'
+              AND st_registro <> 'EXCLUIDO' ORDER BY dt_hr_desejada""", b["id"], FUSO, data)]
+        rs = um(c, """SELECT COALESCE(SUM(p.vl_bruto), 0) AS bruto, COALESCE(SUM(p.vl_taxa), 0) AS taxa,
+                             COALESCE(SUM(p.vl_liquido), 0) AS liquido
+            FROM vw_pagamento p JOIN tb_agendamento a ON a.id = p.id_agendamento
+            WHERE p.dc_situacao = 'PAGO' AND a.id_barbeiro = %s AND (a.dt_hr_inicio AT TIME ZONE %s)::date = %s""",
+            b["id"], FUSO, data)
+        h = horarios_do_dia(c, b["id"], data)
+        return {"agendamentos": ags, "espera": esp,
+                "ocupados": sum(1 for a in ags if a["status"] in ("pendente", "confirmado", "concluído")),
+                "livres": len(HORAS) - len(h["fora"]) - len(h["ocupados"]),
+                "resumo": {**rs, "taxa_percentual": TAXA}}
 
-    def acao(self, c, a, acao):
-        cod, st, pg = a["codigo"], a["status"], a["pagamento"]
-        regras = {"confirmar": ("pendente",), "recusar": ("pendente",), "cancelar": ("confirmado",), "faltou": ("confirmado",), "concluir": ("confirmado",)}
-        if acao in regras and st not in regras[acao]: raise Erro(400, "Ação indisponível para este status.")
-        if acao == "confirmar": c.execute("UPDATE agendamento SET status='confirmado' WHERE codigo=?", (cod,))
-        elif acao in ("recusar", "cancelar"): c.execute("UPDATE agendamento SET status='cancelado' WHERE codigo=?", (cod,))
-        elif acao == "faltou": c.execute("UPDATE agendamento SET status='faltou' WHERE codigo=?", (cod,))
-        elif acao == "concluir": c.execute("UPDATE agendamento SET status='concluído', pagamento_status='liberado' WHERE codigo=?", (cod,))
+    def cadastrar(self, c, d):
+        if not SHOP_ID: raise Erro(403, "O cadastro de barbeiro está desativado neste servidor.")
+        if not secrets.compare_digest(str(d.get("shop", "")).encode(), SHOP_ID.encode()):
+            raise Erro(403, "ID da barbearia inválido.")
+        nome, email, senha = str(d.get("nome", "")).strip(), str(d.get("email", "")).strip().lower(), str(d.get("senha", ""))
+        tel = re.sub(r"\D", "", str(d.get("telefone", "")))
+        if not nome or len(nome) > 120 or len(email) > 254 or not re.match(r"^\S+@\S+\.\S+$", email):
+            raise Erro(400, "Informe nome e e-mail válidos.")
+        if len(tel) not in (10, 11): raise Erro(400, "Informe um telefone com DDD.")
+        if len(senha) < 6: raise Erro(400, "A senha precisa de 6+ caracteres.")
+        salt, quem = secrets.token_hex(16), (email[:100], self.client_address[0][:45])
+        bid = um(c, """INSERT INTO tb_barbeiro (nm_nome, nr_telefone, cd_login_movimentacao, ip_movimentacao)
+                       VALUES (%s, %s, %s, %s) RETURNING id""", nome, tel, *quem)["id"]
+        try:
+            uid = um(c, """INSERT INTO tb_usuario (ds_email, ds_senha_hash, ds_salt, id_barbeiro,
+                           cd_login_movimentacao, ip_movimentacao) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
+                     email, hash_senha(senha, salt), salt, bid, *quem)["id"]
+        except errors.UniqueViolation:
+            raise Erro(409, "E-mail já cadastrado.")
+        # Sem serviços e expediente o barbeiro não poderia ser agendado: começa com todos, seg a sáb.
+        c.execute("""INSERT INTO tb_barbeiro_servico (id_barbeiro, id_servico, cd_login_movimentacao, ip_movimentacao)
+                     SELECT %s, id, %s, %s FROM tb_servico WHERE st_registro = 'ATIVO'""", (bid, *quem))
+        c.execute("""INSERT INTO tb_expediente (id_barbeiro, nr_dia_semana, hr_inicio, hr_fim,
+                     cd_login_movimentacao, ip_movimentacao)
+                     SELECT %s, dia, p.inicio, p.fim, %s, %s FROM generate_series(1, 6) AS dia
+                     CROSS JOIN (VALUES (time '09:00', time '12:00'), (time '13:00', time '18:00')) AS p(inicio, fim)""",
+                  (bid, *quem))
+        return self.abrir_sessao(c, uid, bid, nome, email)
+
+    def abrir_sessao(self, c, uid, bid, nome, email):
+        t = secrets.token_urlsafe(32)
+        c.execute("""INSERT INTO tb_sessao (id_usuario, cd_token, dt_hr_expiracao, cd_login_movimentacao,
+                     ip_movimentacao) VALUES (%s, %s, now() + make_interval(hours => %s), %s, %s)""",
+                  (uid, t, SESSAO_HORAS, email[:100], self.client_address[0][:45]))
+        return 200, {"id": bid, "nome": nome}, {
+            "Set-Cookie": f"bp_sess={t}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSAO_HORAS * 3600}"}
+
+    def mudar_situacao(self, c, a, situacao, quem):
+        c.execute("""UPDATE tb_agendamento SET dc_situacao = %s, cd_login_movimentacao = %s, ip_movimentacao = %s
+                     WHERE id = %s""", (situacao, *quem, a["id"]))
+
+    def acao(self, c, a, acao, forma):
+        st, quem = a["status"], self.quem(c)
+        regras = {"confirmar": ("pendente", "CONFIRMADO"), "recusar": ("pendente", "RECUSADO"),
+                  "cancelar": ("confirmado", "CANCELADO"), "faltou": ("confirmado", "FALTOU"),
+                  "concluir": ("confirmado", "CONCLUIDO")}
+        if acao in regras:
+            de, para = regras[acao]
+            if st != de: raise Erro(400, "Ação indisponível para este status.")
+            self.mudar_situacao(c, a, para, quem)
+            if acao == "concluir":
+                c.execute("""INSERT INTO tb_pagamento (id_agendamento, pc_taxa, cd_login_movimentacao,
+                             ip_movimentacao) VALUES (%s, %s, %s, %s)""", (a["id"], round(TAXA * 100, 2), *quem))
         elif acao == "pagar":
-            if pg != "liberado": raise Erro(400, "Pagamento ainda não liberado.")
-            bruto = a["total"]; taxa = round(bruto * TAXA, 2)
-            c.execute("UPDATE agendamento SET pagamento_status='pago' WHERE codigo=?", (cod,))
-            c.execute("INSERT INTO pagamento(agendamento_codigo,valor_bruto,taxa_percentual,valor_taxa,valor_liquido) VALUES (?,?,?,?,?)",
-                      (cod, bruto, TAXA, taxa, round(bruto - taxa, 2)))
+            if a["pagamento"] != "liberado": raise Erro(400, "Pagamento ainda não liberado.")
+            f = um(c, "SELECT id FROM tb_forma_pagamento WHERE nm_nome = %s AND st_registro = 'ATIVO'",
+                   forma or a["forma"])
+            if not f: raise Erro(400, "Forma de pagamento inválida.")
+            c.execute("""UPDATE tb_pagamento SET dc_situacao = 'PAGO', id_forma_pagamento = %s, dt_hr_pagamento = now(),
+                         cd_login_movimentacao = %s, ip_movimentacao = %s
+                         WHERE id_agendamento = %s AND st_registro <> 'EXCLUIDO'""", (f["id"], *quem, a["id"]))
         else: raise Erro(400, "Ação inválida.")
 
     def estatico(self, p):
         f = (BASE / "public" / (p.lstrip("/") or "index.html")).resolve()
-        if not str(f).startswith(str(BASE / "public")) or not f.is_file(): raise Erro(404, "Arquivo não encontrado.")
+        if not f.is_relative_to((BASE / "public").resolve()) or not f.is_file():
+            raise Erro(404, "Arquivo não encontrado.")
         tipos = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
         b = f.read_bytes()
         self.send_response(200); self.send_header("Content-Type", tipos.get(f.suffix, "application/octet-stream"))
@@ -254,6 +459,9 @@ class H(BaseHTTPRequestHandler):
         try: self.tratar(m)
         except Erro as e: self.enviar(e.status, {"erro": e.msg})
         except (ValueError, KeyError, TypeError, json.JSONDecodeError): self.enviar(400, {"erro": "Requisição inválida."})
+        except psycopg.Error as e:
+            print(f"Erro no banco: {type(e).__name__}: {e.diag.message_primary or 'sem conexão'}", file=sys.stderr)
+            self.enviar(500, {"erro": "Erro no banco de dados."})
 
     def do_GET(self): self.despachar("GET")
     def do_POST(self): self.despachar("POST")
@@ -261,6 +469,9 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    iniciar_banco()
-    print(f"Barber Point em http://localhost:{PORT}  (banco: {DB_PATH})")
+    if not DATABASE_URL:
+        sys.exit("Defina DATABASE_URL (variável de ambiente ou arquivo .env). Veja o README.")
+    with conectar() as c:
+        c.execute("SELECT 1 FROM tb_servico LIMIT 1")
+    print(f"Barber Point em http://localhost:{PORT}")
     ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()

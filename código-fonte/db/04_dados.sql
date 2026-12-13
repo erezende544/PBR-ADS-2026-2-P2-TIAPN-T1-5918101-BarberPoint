@@ -37,7 +37,7 @@ SELECT v.email, 'hash_ficticio', 'salt_ficticio', v.validado::timestamptz, c.id,
   JOIN tb_cliente c ON c.nr_telefone = v.tel;
 
 INSERT INTO tb_sessao (id_usuario, cd_token, dt_hr_expiracao, cd_login_movimentacao)
-SELECT id, 'token-ficticio-carlos', now() + interval '8 hours', 'carga_inicial'
+SELECT id, 'token-ficticio-carlos', now() - interval '1 hour', 'carga_inicial'
   FROM tb_usuario WHERE ds_email = 'carlos@example.com';
 
 INSERT INTO tb_servico (nm_nome, vl_preco, nr_duracao_minutos, cd_login_movimentacao) VALUES
