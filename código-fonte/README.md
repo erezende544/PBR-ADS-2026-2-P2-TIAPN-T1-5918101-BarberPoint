@@ -41,8 +41,8 @@ scripts/             utilitários
 
 1. No Supabase, rode no editor SQL, nesta ordem: `db/03_ddl.sql`, `db/04_dados.sql` e `db/05_testes.sql`.
 2. Copie `.env.example` para `.env` e preencha:
-   - `DATABASE_URL`: a string de conexão em **Connect**, no painel do Supabase. Em rede só com IPv4, use a do
-     *Session pooler*. O usuário precisa ser o dono das tabelas (`postgres`), porque o RLS bloqueia os demais.
+   - `DATABASE_URL`: no painel do Supabase, em **Connect** > **Direct** > **Session pooler**. A conexão direta
+     (host `db.…`) só funciona em rede com IPv6. Use uma senha só com letras e números, para não quebrar a string. O usuário precisa ser o dono das tabelas (`postgres`), porque o RLS bloqueia os demais.
    - `SHOP_ID`: um código à sua escolha, pedido no cadastro de barbeiro. Vazio desliga o cadastro.
    - `SEGREDO_LISTA`: texto longo e aleatório que assina os ID da lista de espera. Sem ele, o servidor usa a
      `DATABASE_URL`, e trocar a senha ou o modo de conexão invalida os ID já guardados nos navegadores.
@@ -95,6 +95,4 @@ Os dois, cada um no que é seu: `POST /api/espera/<id>/reservar`.
 - Lembretes automáticos e cobrança online não estão incluídos (o pagamento é registrado como situação).
 - O servidor é o `http.server` do Python, sem HTTPS: serve para demonstração, não para uso em produção.
 
-## Evidências
-As imagens de `docs/evidencias/` e o `scripts/gerar_evidencias.py` são da primeira versão, com SQLite.
-O script não funciona com o banco atual.
+As telas estão em [Interface do Sistema](../documentação/6-Interface-Sistema.md).
