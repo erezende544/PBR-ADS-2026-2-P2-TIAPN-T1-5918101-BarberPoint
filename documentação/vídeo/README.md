@@ -1,5 +1,4 @@
 # Vídeo
 
-Vídeo demonstrando o funcionamento do sistema, caso seja um requisito da disciplina.
-
-Demais vídeos, caso sejam exigidos na disciplina. Exemplo: vídeos de registro de teste de software e vídeos de registro de usabilidade de software.
+Ainda não há vídeo de demonstração gravado. As telas do sistema estão em
+[Interface do Sistema](../6-Interface-Sistema.md).

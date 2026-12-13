@@ -1,0 +1,210 @@
+/* Barber Point: tema escuro, azul royal, uma fonte só (Inter) */
+:root {
+  --bg: #13111c;
+  --sf: #1a1827;
+  --sf2: #232033;
+  --side: #16224f;
+  --ln: #2e2b42;
+  --tx: #f4f3f8;
+  --mu: #a9a6ba;
+  --ac: #4169e1;
+  --ac2: #3558c8;
+  --link: #8fa8f5;
+  --ok: #3dd68c;
+  --warn: #f0ac3c;
+  --erro: #f47b71;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-padding-bottom: 200px;
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--tx);
+  font:
+    15px/1.5 Inter,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+button,
+input,
+select,
+a {
+  font: inherit;
+  color: inherit;
+}
+h1 {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+h2 {
+  font-size: 15px;
+  margin: 24px 0 10px;
+}
+ul,
+ol,
+dl,
+dd {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.b,
+.p {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid var(--ln);
+  border-radius: 6px;
+  background: var(--sf);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    transform 0.1s;
+}
+.p {
+  background: var(--ac);
+  border-color: var(--ac);
+  color: #fff;
+}
+.b:hover {
+  border-color: var(--link);
+}
+.p:hover {
+  background: var(--ac2);
+}
+.b:active,
+.p:active {
+  transform: scale(0.98);
+}
+.s {
+  min-height: 38px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.g {
+  background: transparent;
+  border-color: transparent;
+  color: var(--link);
+}
+.wide {
+  width: 100%;
+  margin-top: 8px;
+}
+.p:disabled,
+.b:disabled {
+  opacity: 0.4;
+  cursor: default;
+  transform: none;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+.ch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.m {
+  color: var(--mu);
+  font-size: 13px;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+input,
+select {
+  font-size: 16px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #57536f;
+  border-radius: 6px;
+  background: var(--bg);
+}
+input,
+select {
+  display: block;
+  width: 100%;
+  margin: 4px 0 12px;
+}
+.senha {
+  position: relative;
+  margin: 4px 0 12px;
+}
+.senha input {
+  margin: 0;
+  padding-right: 52px;
+}
+.olho {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--mu);
+  cursor: pointer;
+}
+.olho svg {
+  width: 20px;
+  height: 20px;
+}
+.olho[aria-pressed="true"] {
+  color: var(--link);
+}
+.dica {
+  margin: -8px 0 12px;
+  color: var(--mu);
+  font-size: 13px;
+}
+.rotulo {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.brand {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 17px;
+}
+.rotulo + .ch {
+  margin-bottom: 12px;
+}

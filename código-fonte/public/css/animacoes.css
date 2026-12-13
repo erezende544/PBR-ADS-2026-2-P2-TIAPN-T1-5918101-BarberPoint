@@ -1,0 +1,83 @@
+/* animações: só ao trocar de tela ou de passo */
+.in .words span {
+  display: inline-block;
+  animation: surgir 0.6s both;
+  animation-delay: calc(var(--i) * 70ms);
+}
+.in .cards .card,
+.in .gr .b:not(:disabled) {
+  animation: entrar 0.35s ease-out both;
+  animation-delay: calc(var(--i) * 35ms);
+}
+.in .list,
+.in .stats,
+.in .auth .box,
+.in .hero p,
+.in .hero .ch {
+  animation: entrar 0.4s ease-out both;
+}
+.in .hero p {
+  animation-delay: 0.35s;
+}
+.in .hero .ch {
+  animation-delay: 0.45s;
+}
+.visto {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 12px;
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.visto circle,
+.visto path {
+  stroke-dasharray: 150;
+  stroke-dashoffset: 0;
+}
+.in .visto circle,
+.in .visto path {
+  animation: riscar 0.6s ease-out both;
+}
+.in .visto path {
+  animation-delay: 0.35s;
+}
+@keyframes riscar {
+  from {
+    stroke-dashoffset: 150;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes surgir {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(-14px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
