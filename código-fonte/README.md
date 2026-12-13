@@ -1,75 +1,62 @@
-# Barber Point — sistema de agendamento para barbearia
+# Barber Point: sistema de agendamento para barbearia
 
-Trabalho interdisciplinar de Modelagem de Processos de Negócios.
-**Integrantes:** Eduardo, Marcos Felipe, Ramon, Gabriel Silva, Heberth
-
-Aplicação completa (front-end, back-end e banco de dados relacional) que incorpora os processos do TO-BE
-mapeado e ataca os problemas do AS-IS: agendamento por WhatsApp sem agenda central, conflitos de horário,
-vagas ociosas após cancelamentos/faltas e demora no pagamento por falta de troco.
+Aplicação (front-end, back-end e banco de dados) que incorpora os processos do TO-BE mapeado e ataca os
+problemas do AS-IS: agendamento por WhatsApp sem agenda central, conflitos de horário, vagas ociosas após
+cancelamentos e faltas e demora no pagamento por falta de troco.
 
 ## Tecnologias
 | Camada | Tecnologia |
 |---|---|
 | Front-end | HTML, CSS e JavaScript puro (`public/`) |
-| Back-end | Python 3 (somente biblioteca padrão: `http.server`), API REST em JSON (`server.py`) |
-| Banco de dados | **SQLite** (relacional), com chaves primárias/estrangeiras, `CHECK`, `UNIQUE` e índice único parcial (`db/schema.sql`) |
+| Back-end | Python 3.9+ (`http.server`), API REST em JSON (`server.py`), driver `psycopg` |
+| Banco de dados | PostgreSQL 15 ou mais novo, no Supabase (`db/`) |
 
 ## Como executar
-Requer apenas Python 3.9+ (nada para instalar).
-```bash
-python3 server.py
-# abra http://localhost:8000
-```
-O banco `db/barberpoint.db` é criado sozinho na primeira execução, com serviços, formas de pagamento e três barbeiros de teste.
-- Barbeiros de teste: `carlos@bp.com`, `rafael@bp.com` e `diego@bp.com`. A senha deles vem da variável `SENHA_TESTE`, definida antes da primeira execução.
-- Novo barbeiro: "Sou barbeiro" > "Criar conta" com o ID da barbearia (variável `SHOP_ID`).
-- Taxa da barbearia: 20% (variável `TAXA`).
+
+1. No Supabase, rode no editor SQL, nesta ordem: `db/03_ddl.sql`, `db/04_dados.sql` e `db/05_testes.sql`.
+2. Copie `.env.example` para `.env` e preencha:
+   - `DATABASE_URL`: a string de conexão em **Connect**, no painel do Supabase. Em rede só com IPv4, use a do
+     *Session pooler*. O usuário precisa ser o dono das tabelas (`postgres`), porque o RLS bloqueia os demais.
+   - `SHOP_ID`: um código à sua escolha, pedido no cadastro de barbeiro. Vazio desliga o cadastro.
+3. Instale a dependência e suba o servidor:
+   ```bash
+   pip install -r requirements.txt
+   python server.py
+   # abra http://localhost:8000
+   ```
+
+O arquivo `.env` não vai para o Git. **Nunca coloque senha ou string de conexão em outro arquivo.**
+
+Os barbeiros dos dados de teste não têm senha. Para definir uma: `python scripts/definir_senha.py`
+(e-mails `carlos@example.com`, `rafael@example.com` e `diego@example.com`). Um barbeiro novo se cadastra em
+"Sou barbeiro" > "Criar conta" e começa com todos os serviços e o expediente de segunda a sábado,
+das 9h às 12h e das 13h às 18h.
 
 ## Processos do TO-BE implementados
 | Processo mapeado | Onde está |
 |---|---|
-| Cliente seleciona serviços (barba, cabelo, lavagem, tintura), barbeiro, data e horário | Tela "Agendar" |
-| Verificar disponibilidade / "possui data e hora disponível?" | Horários ocupados riscados; o banco recusa duplicidade (índice único parcial) |
+| Cliente seleciona serviços, barbeiro, data e horário | Tela "Agendar" |
+| "Possui data e hora disponível?" | Horários ocupados riscados; o banco recusa atendimentos sobrepostos |
 | Confirmar agendamento e avisar quando não há vaga | Código do agendamento; mensagem de horário ocupado |
-| Cadastro e login do barbeiro com ID da barbearia | Tela "Sou barbeiro" (senha com PBKDF2 + sessão no banco) |
-| Barbeiro confirma disponibilidade e atendimento | Agenda do barbeiro: Confirmar/Recusar |
-| Liberar pagamento e confirmar pagamento | "Concluir e liberar pagamento" > "Registrar pagamento" |
+| Cadastro e login do barbeiro com ID da barbearia | Tela "Sou barbeiro" (senha com PBKDF2, sessão de 8 horas) |
+| Barbeiro confirma disponibilidade e atendimento | Agenda do barbeiro: Confirmar ou Recusar |
+| Liberar e confirmar pagamento | "Concluir e liberar pagamento" e "Registrar pagamento", com a forma usada |
 | Pagamento por Pix, cartão ou dinheiro | Passo 5 do agendamento |
 
-Além do mapeado (lacunas apontadas no levantamento): **lista de espera** com reserva da vaga liberada,
-**lembretes** (aviso na tela + botão de WhatsApp), **troco** informado no pagamento em dinheiro e
-**taxa de 20% da barbearia** (bruto, taxa e líquido no resumo do dia).
-O cliente agenda como **visitante** (nome e telefone) e usa um código de 8 caracteres para consultar/cancelar.
-
-## Modelo de dados (ER)
-```mermaid
-erDiagram
-  BARBEIRO ||--o{ SESSAO : possui
-  BARBEIRO ||--o{ AGENDAMENTO : atende
-  CLIENTE ||--o{ AGENDAMENTO : faz
-  FORMA_PAGAMENTO ||--o{ AGENDAMENTO : usa
-  AGENDAMENTO ||--o{ AGENDAMENTO_SERVICO : contem
-  SERVICO ||--o{ AGENDAMENTO_SERVICO : compoe
-  AGENDAMENTO ||--o| PAGAMENTO : gera
-  BARBEIRO ||--o{ LISTA_ESPERA : recebe
-  CLIENTE ||--o{ LISTA_ESPERA : entra
-  FORMA_PAGAMENTO ||--o{ LISTA_ESPERA : prefere
-  LISTA_ESPERA ||--o{ LISTA_ESPERA_SERVICO : contem
-  SERVICO ||--o{ LISTA_ESPERA_SERVICO : compoe
-```
-Regra central contra conflito de agenda: `CREATE UNIQUE INDEX ux_horario_ativo ON agendamento(barbeiro_id,data,hora) WHERE status IN ('pendente','confirmado','concluído')`.
-Cancelar, recusar ou marcar falta libera o horário automaticamente.
+Além do mapeado: lista de espera, lembretes (aviso na tela e botão de WhatsApp), troco, taxa de 20% da
+barbearia (`TAXA`), expediente por barbeiro, duração por serviço e nome de quem será atendido.
 
 ## API (resumo)
-`GET /api/servicos`, `/api/barbeiros`, `/api/horarios?barbeiro=&data=` · `POST /api/agendamentos` · `GET /api/agendamentos/<codigo>` · `POST /api/agendamentos/<codigo>/cancelar`
-· `POST /api/espera`, `POST /api/espera/<id>/reservar`, `DELETE /api/espera/<id>` · `POST /api/login`, `/api/cadastro`, `/api/logout` ·
-`GET /api/agenda?data=` e `POST /api/agendamentos/<codigo>/acao` (barbeiro autenticado).
-
-## Evidências (`docs/evidencias/`)
-Geradas por `python3 scripts/gerar_evidencias.py` (executa os fluxos reais na interface, com banco temporário; requer `pip install playwright matplotlib` e `playwright install chromium`).
-- **Telas:** `01` a `16` (agendar, troco, confirmação com código, meus agendamentos, horário ocupado e lista de espera, consulta por código, login e cadastro do barbeiro, agenda com pendentes, confirmação, liberação de pagamento, resumo com taxa de 20%, vaga livre, vaga liberada e reserva pela fila).
-- **Banco preenchido:** `db_<tabela>.png` das 10 tabelas, mais o dump `db/dados_exemplo.sql`.
+`GET /api/servicos`, `/api/barbeiros`, `/api/horarios?barbeiro=&data=` · `POST /api/agendamentos` ·
+`GET /api/agendamentos/<codigo>` · `POST /api/agendamentos/<codigo>/cancelar` · `POST /api/espera`,
+`GET|DELETE /api/espera/<id>`, `POST /api/espera/<id>/reservar` · `POST /api/login`, `/api/cadastro`,
+`/api/logout` · `GET /api/me`, `/api/agenda?data=` e `POST /api/agendamentos/<codigo>/acao` (barbeiro).
 
 ## Limitações
-Lembretes automáticos por SMS/e-mail e cobrança online de cartão/Pix não estão incluídos (o pagamento é registrado como status).
-Para produção, trocar o servidor por um framework (Flask/Express) e o SQLite por PostgreSQL/MySQL, sem mudar o modelo de dados.
+- Não há conta de cliente nas telas, embora o banco permita.
+- Lembretes automáticos e cobrança online não estão incluídos (o pagamento é registrado como situação).
+- O servidor é o `http.server` do Python, sem HTTPS: serve para demonstração, não para uso em produção.
+
+## Evidências
+As imagens de `docs/evidencias/` e o `scripts/gerar_evidencias.py` são da primeira versão, com SQLite.
+O script não funciona com o banco atual.
