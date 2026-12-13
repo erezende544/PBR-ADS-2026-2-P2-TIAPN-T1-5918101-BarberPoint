@@ -456,7 +456,7 @@ class H(BaseHTTPRequestHandler):
         f = (BASE / "public" / (p.lstrip("/") or "index.html")).resolve()
         if not f.is_relative_to((BASE / "public").resolve()) or not f.is_file():
             raise Erro(404, "Arquivo não encontrado.")
-        tipos = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+        tipos = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
         b = f.read_bytes()
         self.send_response(200); self.send_header("Content-Type", tipos.get(f.suffix, "application/octet-stream"))
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
