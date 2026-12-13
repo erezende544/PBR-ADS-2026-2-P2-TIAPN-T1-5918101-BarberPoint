@@ -45,7 +45,7 @@ A.login=async()=>{const r=await api('POST','login',{email:$v('e'),senha:$v('w')}
 A.regis=async()=>{if($v('w')!=$v('w2'))return flash('As senhas não conferem.');const r=await api('POST','cadastro',{shop:$v('sid'),nome:$v('n'),telefone:digits($v('tel')),email:$v('e'),senha:$v('w')});if(!r.ok)return flash(r.d.erro);S.me=r.d;await refresh();draw()};
 A.out=async()=>{await api('POST','logout');S.me=null;S.agenda=null;S.view='g';draw()};
 const chip=(on,fn,txt,x)=>`<button class="b ${on?'on':''} ${x?'x':''}" aria-pressed="${!!on}" onclick="${fn}">${txt}</button>`;
-const step=(n,t)=>`<h2><i>${n}</i>${t}</h2>`;
+const step=t=>`<h2>${t}</h2>`;
 const dayTxt=i=>`<small>${new Date(i+'T12:00').toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')}</small><b>${i.slice(8)}</b>`;
 const msg=()=>S.msg?`<div class="al">${E(S.msg)}</div>`:'';
 function authV(){return `<header><h1>BARBER <span>POINT</span></h1><button class="b s g" onclick="A.set('view','g')">Voltar</button></header><div class="c"><h2 style="margin-top:0">Área do barbeiro</h2>${msg()}
@@ -59,12 +59,12 @@ const mine=Object.values(S.mine).filter(Boolean),wl=Object.values(S.wl).filter(B
 mine.filter(a=>['pendente','confirmado'].includes(a.status)&&(a.data==TODAY||a.data==TOM)).forEach(a=>h+=`<div class="al">Lembrete: ${a.data==TODAY?'hoje':'amanhã'} às ${a.hora} com ${E(a.barbeiro)} (${names(a)}).</div>`);
 wl.filter(w=>w.livre&&!past(w.data,w.hora)).forEach(w=>h+=`<div class="al">Vaga liberada: ${fd(w.data)} às ${w.hora}. <button class="p s" onclick="A.take('${w.id}')">Reservar agora</button></div>`);
 h+=`<div class="t">${chip(S.tab=='ag',"A.set('tab','ag')",'Agendar')}${chip(S.tab=='me',"A.set('tab','me')",'Meus agendamentos')}</div>`;
-if(S.tab=='ag'){h+=`${step(1,'Serviços')}<div class="sv">${S.servicos.map(v=>chip(s.s.includes(v.id),`A.tg('s',${v.id})`,`<span>${E(v.nome)}</span><small>${R(v.preco)}</small>`)).join('')}</div>
-${step(2,'Barbeiro')}<div class="bb">${S.barbeiros.map(b=>chip(s.b==b.id,`A.tg('b',${b.id})`,`<b aria-hidden="true">${E(b.nome.charAt(0))}</b>${E(b.nome)}`)).join('')}</div>
-${step(3,'Data')}<div class="dt">${DAYS.map(d=>chip(s.d==d,`A.tg('d','${d}')`,dayTxt(d))).join('')}</div>`;
-if(s.b&&s.d)h+=`${step(4,'Horário')}<div class="gr">${SL.map(t=>past(s.d,t)||S.fora.includes(t)?`<button class="b" disabled>${t}</button>`:chip(s.t==t,`A.tg('t','${t}')`,t,S.ocupados.includes(t))).join('')}</div><p class="m">Horários riscados estão ocupados: toque neles para entrar na lista de espera.</p>`;
-h+=`${step(5,'Pagamento')}<div class="ch">${FORMAS.map(p=>chip(s.m==p,`A.tg('m','${p}')`,p)).join('')}</div>${s.m=='Dinheiro'?`<div class="al" style="margin-top:8px">Precisa de troco? Informe com qual valor vai pagar (deixe em branco se não precisar).<input type="number" min="0" step="0.01" placeholder="Ex.: 50" value="${E(s.cash)}" oninput="A.cash(this.value)"></div>`:''}
-${step(6,'Seus dados')}<input placeholder="Nome" value="${E(g.name)}" oninput="A.f('name',this.value)"><input placeholder="Telefone com DDD" type="tel" value="${E(g.phone)}" oninput="A.f('phone',this.value)"><input aria-label="Nome de quem será atendido, se não for você" placeholder="Nome de quem será atendido, se não for você" maxlength="60" value="${E(s.who)}" oninput="A.who(this.value)">`;
+if(S.tab=='ag'){h+=`${step('Serviços')}<div class="sv">${S.servicos.map(v=>chip(s.s.includes(v.id),`A.tg('s',${v.id})`,`<span>${E(v.nome)}</span><small>${R(v.preco)}</small>`)).join('')}</div>
+${step('Barbeiro')}<div class="bb">${S.barbeiros.map(b=>chip(s.b==b.id,`A.tg('b',${b.id})`,E(b.nome))).join('')}</div>
+${step('Data')}<div class="dt">${DAYS.map(d=>chip(s.d==d,`A.tg('d','${d}')`,dayTxt(d))).join('')}</div>`;
+if(s.b&&s.d)h+=`${step('Horário')}<div class="gr">${SL.map(t=>past(s.d,t)||S.fora.includes(t)?`<button class="b" disabled>${t}</button>`:chip(s.t==t,`A.tg('t','${t}')`,t,S.ocupados.includes(t))).join('')}</div><p class="m">Horários riscados estão ocupados: toque neles para entrar na lista de espera.</p>`;
+h+=`${step('Pagamento')}<div class="ch">${FORMAS.map(p=>chip(s.m==p,`A.tg('m','${p}')`,p)).join('')}</div>${s.m=='Dinheiro'?`<div class="al" style="margin-top:8px">Precisa de troco? Informe com qual valor vai pagar (deixe em branco se não precisar).<input type="number" min="0" step="0.01" placeholder="Ex.: 50" value="${E(s.cash)}" oninput="A.cash(this.value)"></div>`:''}
+${step('Seus dados')}<input placeholder="Nome" value="${E(g.name)}" oninput="A.f('name',this.value)"><input placeholder="Telefone com DDD" type="tel" value="${E(g.phone)}" oninput="A.f('phone',this.value)"><input aria-label="Nome de quem será atendido, se não for você" placeholder="Nome de quem será atendido, se não for você" maxlength="60" value="${E(s.who)}" oninput="A.who(this.value)">`;
 const tot=s.s.reduce((a,i)=>a+(S.servicos.find(x=>x.id==i)||{preco:0}).preco,0);
 h+=`<div class="c tot"><div class="r"><b>Total: ${R(tot)}</b>${s.t&&S.ocupados.includes(s.t)?`<button class="p" onclick="A.wait()">Entrar na lista de espera</button>`:`<button class="p" onclick="A.book()">Confirmar agendamento</button>`}</div></div>`}
 else{h+=`<div class="c"><label>Tem um código? Consulte aqui</label><input id="cd" placeholder="Código de 8 caracteres" maxlength="8" style="text-transform:uppercase"><button class="p s" onclick="A.find()">Consultar</button></div>`;
