@@ -2,7 +2,7 @@
 Serve o front-end estático e uma API JSON sobre o banco criado por db/03_ddl.sql.
 Uso: defina DATABASE_URL (ambiente ou .env) e rode  python server.py  ->  http://localhost:8000
 """
-import hashlib, hmac, json, os, re, secrets, sys
+import hashlib, hmac, json, os, re, secrets, sys, threading, time
 from datetime import datetime, timedelta
 from decimal import Decimal
 from http import cookies
@@ -36,6 +36,7 @@ FUSO = "America/Sao_Paulo"
 HORAS = [f"{h:02d}:{m}" for h in range(9, 18) for m in ("00", "30")]
 ALFA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 SESSAO_HORAS = 8
+MAX_ERROS, JANELA_SEGUNDOS = 5, 15 * 60      # tentativas erradas por IP antes de bloquear
 # Sem coluna de código na lista de espera, o ID público leva uma assinatura para não ser adivinhado.
 CHAVE_LISTA = hashlib.sha256(b"lista-de-espera|" + (os.environ.get("SEGREDO_LISTA") or DATABASE_URL).encode()).digest()
 
@@ -48,6 +49,27 @@ PAGAMENTOS = {None: "aguardando", "LIBERADO": "liberado", "PAGO": "pago"}
 class Erro(Exception):
     def __init__(self, status, msg):
         self.status, self.msg = status, msg
+
+
+erros_por_chave, trava_erros = {}, threading.Lock()
+
+
+def contar_tentativa(chave):
+    """Conta a tentativa antes de conferir, para pedidos em paralelo não passarem do limite."""
+    with trava_erros:
+        agora = time.monotonic()
+        recentes = [t for t in erros_por_chave.get(chave, []) if agora - t < JANELA_SEGUNDOS]
+        erros_por_chave[chave] = recentes
+        if len(recentes) >= MAX_ERROS:
+            raise Erro(429, "Muitas tentativas erradas. Aguarde 15 minutos.")
+        recentes.append(agora)
+
+
+def tentativa_certa(chave):
+    # Descarta só esta: acertar uma conta própria não zera os erros contra as outras.
+    with trava_erros:
+        if erros_por_chave.get(chave):
+            erros_por_chave[chave].pop()
 
 
 def conectar():
@@ -354,11 +376,14 @@ class H(BaseHTTPRequestHandler):
         if m == "POST" and s == ["cadastro"]:
             return self.cadastrar(c, d)
         if m == "POST" and s == ["login"]:
+            chave = ("login", self.client_address[0])
+            contar_tentativa(chave)
             u = um(c, """SELECT u.id, u.ds_email, u.ds_senha_hash, u.ds_salt, b.id AS barbeiro_id, b.nm_nome AS nome
                 FROM tb_usuario u JOIN tb_barbeiro b ON b.id = u.id_barbeiro
                 WHERE lower(u.ds_email) = lower(%s) AND u.st_registro = 'ATIVO' AND b.st_registro = 'ATIVO'""",
                 str(d.get("email", "")).strip())
             if not u or not senha_confere(str(d.get("senha", "")), u): raise Erro(401, "E-mail ou senha incorretos.")
+            tentativa_certa(chave)
             return self.abrir_sessao(c, u["id"], u["barbeiro_id"], u["nome"], u["ds_email"])
         if m == "POST" and s == ["logout"]:
             c.execute("DELETE FROM tb_sessao WHERE cd_token = %s", (self.token(),))
@@ -391,8 +416,11 @@ class H(BaseHTTPRequestHandler):
 
     def cadastrar(self, c, d):
         if not SHOP_ID: raise Erro(403, "O cadastro de barbeiro está desativado neste servidor.")
+        chave = ("cadastro", self.client_address[0])
+        contar_tentativa(chave)
         if not secrets.compare_digest(str(d.get("shop", "")).encode(), SHOP_ID.encode()):
             raise Erro(403, "ID da barbearia inválido.")
+        tentativa_certa(chave)
         nome, email, senha = str(d.get("nome", "")).strip(), str(d.get("email", "")).strip().lower(), str(d.get("senha", ""))
         tel = re.sub(r"\D", "", str(d.get("telefone", "")))
         if not nome or len(nome) > 120 or len(email) > 254 or not re.match(r"^\S+@\S+\.\S+$", email):

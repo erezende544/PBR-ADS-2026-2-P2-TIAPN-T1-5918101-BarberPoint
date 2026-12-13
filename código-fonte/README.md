@@ -55,6 +55,8 @@ barbearia (`TAXA`), expediente por barbeiro, duração por serviço e nome de qu
 `/api/logout` · `GET /api/me`, `/api/agenda?data=` e `POST /api/agendamentos/<codigo>/acao` (barbeiro).
 
 ## Limitações
+- Depois de 5 senhas ou IDs de barbearia errados, o IP fica bloqueado por 15 minutos. A contagem fica na
+  memória e zera quando o servidor reinicia. Atrás de um proxy, todos os acessos contam como um só IP.
 - Não há conta de cliente nas telas, embora o banco permita.
 - Lembretes automáticos e cobrança online não estão incluídos (o pagamento é registrado como situação).
 - O servidor é o `http.server` do Python, sem HTTPS: serve para demonstração, não para uso em produção.
