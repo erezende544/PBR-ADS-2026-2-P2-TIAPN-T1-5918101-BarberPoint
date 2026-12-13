@@ -205,3 +205,6 @@ label {
   font-weight: 700;
   font-size: 17px;
 }
+.rotulo + .ch {
+  margin-bottom: 12px;
+}

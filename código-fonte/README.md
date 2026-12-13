@@ -21,7 +21,8 @@ api/
   lista_espera.py    entrar, desistir e reservar
   paineis.py         agenda do barbeiro e horários do cliente
   horarios.py        expediente e horários livres
-  seguranca.py       senha, limite de tentativas e ID assinado
+  seguranca.py       senha, limite de tentativas, código e ID assinado
+  correio.py         envio do código por e-mail
   banco.py, config.py, erros.py
 public/
   index.html
@@ -54,13 +55,17 @@ scripts/             utilitários
    # abra http://localhost:8000
    ```
 
+Para confirmar o e-mail no cadastro, preencha também `SMTP_HOST`, `SMTP_PORT`, `SMTP_USUARIO` e `SMTP_SENHA`.
+No Gmail: `smtp.gmail.com`, porta 587, com a verificação em duas etapas ligada e uma **senha de app**. Sem essas
+linhas o cadastro não pede código.
+
 O arquivo `.env` não vai para o Git. **Nunca coloque senha ou string de conexão em outro arquivo.**
 
 O cliente cria a própria conta em "Sou cliente" > "Criar conta"; ela é obrigatória para agendar.
 
 Os barbeiros dos dados de teste não têm senha. Para definir uma: `python scripts/definir_senha.py`
 (e-mails `carlos@example.com`, `rafael@example.com` e `diego@example.com`). Um barbeiro novo se cadastra em
-"Sou barbeiro" > "Criar conta" e começa com todos os serviços e o expediente de segunda a sábado,
+"Sou barbeiro" > "Criar conta", marca os serviços que faz e começa com o expediente de segunda a sábado,
 das 9h às 12h e das 13h às 18h.
 
 ## Testes
@@ -97,7 +102,10 @@ Os dois, cada um no que é seu: `POST /api/espera/<id>/reservar`.
 - Depois de 5 senhas ou IDs de barbearia errados, ou 5 cadastros de cliente com telefone ou e-mail já usado,
   o IP fica bloqueado por 15 minutos. A contagem fica na
   memória e zera quando o servidor reinicia. Atrás de um proxy, todos os acessos contam como um só IP.
-- Não há confirmação de telefone nem de e-mail: alguém pode criar conta com o número de outra pessoa.
+- O telefone não é confirmado: alguém pode criar conta com o número de outra pessoa. O e-mail só é
+  confirmado com o envio configurado.
+- Código por e-mail: até 5 envios a cada 15 minutos por IP e por caixa de entrada; 5 códigos errados por IP ou
+  10 por e-mail bloqueiam a conferência por 15 minutos.
 - Telefone que já está no banco sem conta não pode se cadastrar; a barbearia precisa resolver.
 - Não há recuperação nem troca de senha pelas telas.
 - Lembretes automáticos e cobrança online não estão incluídos (o pagamento é registrado como situação).

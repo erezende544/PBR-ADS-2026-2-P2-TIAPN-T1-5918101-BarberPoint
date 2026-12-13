@@ -39,6 +39,7 @@ const pedido = () => {
 // Navegação e escolhas: não falam com o servidor para gravar.
 export const A = {
   set(campo, v) {
+    if (campo == "view" || campo == "reg") S.validar = null;
     S[campo] = v;
     S.msg = "";
     redesenhar();
@@ -56,6 +57,7 @@ export const A = {
     S.quem = quem;
     S.reg = false;
     S.faz = null;
+    S.validar = null;
     A.set("view", "login");
   },
   cash(v) {
@@ -174,6 +176,9 @@ const gravacoes = {
       email: valor("e"),
       senha: valor("w"),
     };
+    // O código só vale para o e-mail que o recebeu: mudou o e-mail, pede outro.
+    if (S.validar == valor("e").toLowerCase())
+      dados.codigo = valor("codigo") || undefined;
     const r =
       S.quem == "barbeiro"
         ? await api("POST", "cadastro", {
@@ -183,8 +188,16 @@ const gravacoes = {
           })
         : await api("POST", "cliente", { ...dados, forma: valor("fp") });
     if (!r.ok) return flash(r.d.erro);
+    if (r.d.validar) {
+      S.validar = r.d.validar;
+      return flash("Enviamos um código para " + r.d.validar + ".", true);
+    }
     entrar(r.d);
     await atualizar();
+  },
+  async reenviar() {
+    document.getElementById("codigo").value = "";
+    await gravacoes.regis();
   },
   async out() {
     const r = await api("POST", "logout");

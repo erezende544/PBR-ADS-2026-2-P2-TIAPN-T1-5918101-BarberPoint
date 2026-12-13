@@ -40,14 +40,17 @@ Prioridade: **Alta** para o que está no processo TO-BE, **Média** para o que f
 | RF-004 | Mostrar a disponibilidade e impedir conflito de horário | Alta | Sim |
 | RF-005 | Barbeiro confirmar ou recusar o atendimento | Alta | Sim |
 | RF-006 | Liberar e registrar o pagamento | Alta | Sim |
-| RF-007 | Validar e-mail ou telefone no cadastro | Alta | Não |
-| RF-008 | Barbeiro escolher os serviços que presta | Alta | Não (começa com todos) |
+| RF-007 | Validar e-mail ou telefone no cadastro | Alta | Sim, por e-mail (quando o envio está configurado) |
+| RF-008 | Barbeiro escolher os serviços que presta | Alta | Sim, no cadastro |
 | RF-009 | Cadastrar meio e dados de pagamento | Alta | Em parte (só a forma preferida) |
 | RF-010 | Cliente acompanhar e cancelar agendamentos | Média | Sim |
 | RF-011 | Lista de espera | Média | Sim |
 | RF-012 | Lembrete na tela e por WhatsApp | Média | Sim |
 | RF-013 | Troco para pagamento em dinheiro | Média | Sim |
 | RF-014 | Resumo financeiro com a taxa da barbearia | Média | Sim |
+
+**RF-009:** o sistema não faz cobrança, só registra o pagamento. Por isso guarda apenas a forma preferida e
+não pede dados de cartão nem de conta, que seriam um risco sem uso.
 
 ### Requisitos não Funcionais
 

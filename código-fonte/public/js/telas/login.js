@@ -5,8 +5,9 @@ import { esc } from "../formato.js";
 import { chip, icone, marca, mensagem } from "../componentes.js";
 
 function campo(id, rotulo, tipo, preenchimento, dica) {
-  const extra =
-    tipo == "tel" ? 'inputmode="tel" placeholder="(31) 99999-9999"' : "";
+  let extra = "";
+  if (tipo == "tel") extra = 'inputmode="tel" placeholder="(31) 99999-9999"';
+  if (id == "codigo") extra = 'inputmode="numeric" maxlength="6"';
   let entrada = `<input id="${id}" type="${tipo}" autocomplete="${preenchimento}" ${extra}>`;
   if (tipo == "password")
     entrada = `<div class="senha">${entrada}<button type="button" class="olho" aria-label="Mostrar senha" aria-pressed="false" onclick="A.olho(this)">${icone("olho")}</button></div>`;
@@ -45,6 +46,14 @@ export function telaLogin() {
       const opcoes = FORMAS.map((f) => `<option>${f}</option>`).join("");
       campos += `<label for="fp">Como prefere pagar</label><select id="fp">${opcoes}</select>`;
     }
+    if (S.validar)
+      campos += campo(
+        "codigo",
+        "Código recebido por e-mail",
+        "text",
+        "one-time-code",
+        "São 6 números. Confira também a caixa de spam.",
+      );
   }
   const titulo = S.reg
     ? barbeiro
@@ -55,5 +64,5 @@ export function telaLogin() {
       : "Entrar para agendar";
   return `<div class="land"><header>${marca}<button class="b" onclick="A.set('view','home')">Voltar</button></header><main class="auth"><div class="box">
 <h1>${titulo}</h1>${mensagem()}${campos}
-<button class="p wide" onclick="${S.reg ? "A.regis()" : "A.login()"}">${S.reg ? "Cadastrar" : "Entrar"}</button><button class="b g wide" onclick="A.set('reg',${!S.reg})">${S.reg ? "Já tenho conta" : "Criar conta"}</button></div></main></div>`;
+<button class="p wide" onclick="${S.reg ? "A.regis()" : "A.login()"}">${S.reg ? (S.validar ? "Confirmar código" : "Cadastrar") : "Entrar"}</button>${S.reg && S.validar ? '<button class="b wide" onclick="A.reenviar()">Reenviar código</button>' : ""}<button class="b g wide" onclick="A.set('reg',${!S.reg})">${S.reg ? "Já tenho conta" : "Criar conta"}</button></div></main></div>`;
 }

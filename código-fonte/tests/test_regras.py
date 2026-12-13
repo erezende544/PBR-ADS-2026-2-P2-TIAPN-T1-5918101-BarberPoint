@@ -97,5 +97,15 @@ class ServicosDoBarbeiro(unittest.TestCase):
         banco = BancoFalso([{"id": 1}, {"id": 2}])
         self.assertEqual(contas.servicos_escolhidos(banco, [2, 1, 1]), [1, 2])
 
+
+class ReservaComBarbeiro(unittest.TestCase):
+    def test_barbeiro_precisa_fazer_todos_os_servicos(self):
+        servicos = [{"id": i, "vl_preco": 10, "nr_duracao_minutos": 30} for i in (1, 2)]
+        banco = BancoFalso(servicos, {"id": 1}, {"id": 3}, {"n": 1})
+        with self.assertRaises(Erro) as e:
+            agendamentos.validar_reserva(banco, {"servicos": [1, 2], "forma": "Pix", "barbeiro_id": 3})
+        self.assertIn("não faz todos", e.exception.msg)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,10 +4,21 @@ import re, secrets
 
 from psycopg import errors
 
+from . import correio
 from .banco import todos, um
-from .config import SESSAO_CLIENTE_HORAS, SESSAO_HORAS, SHOP_ID
+from .config import MAX_ERROS_POR_EMAIL, SESSAO_CLIENTE_HORAS, SESSAO_HORAS, SHOP_ID
 from .erros import Erro
-from .seguranca import contar_tentativa, hash_senha, senha_confere, tentativa_certa
+from .seguranca import (
+    codigo_confere,
+    codigo_do_email,
+    contar_tentativa,
+    hash_senha,
+    senha_confere,
+    tentativa_certa,
+)
+
+
+EMAIL = re.compile(r"^[a-z0-9!#$%&'*+/=?^_`{|}~.-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$")
 
 
 def dono_da_sessao(c, token):
@@ -54,6 +65,43 @@ def sair(c, token):
     c.execute("DELETE FROM tb_sessao WHERE cd_token = %s", (token,))
 
 
+def caixa_de(email):
+    """Endereços que caem na mesma caixa dividem o mesmo limite de envio."""
+    usuario, dominio = email.rsplit("@", 1)
+    usuario = usuario.split("+")[0]
+    if dominio in ("gmail.com", "googlemail.com"):
+        usuario, dominio = usuario.replace(".", ""), "gmail.com"
+    return f"{usuario}@{dominio}"
+
+
+def validar_contato(c, email, codigo, ip):
+    """None quando a conta pode ser criada; senão, a resposta que pede o código."""
+    if not correio.ligado():
+        return None
+    # IP bloqueado recebe a mesma resposta para e-mail novo e cadastrado
+    contar_tentativa(("conta", ip))
+    tentativa_certa(("conta", ip))
+    if um(c, "SELECT 1 FROM tb_usuario WHERE lower(ds_email) = %s AND st_registro <> 'EXCLUIDO'", email):
+        # conta como tentativa para não dar para descobrir quem tem cadastro
+        contar_tentativa(("conta", ip))
+        raise Erro(409, "E-mail já cadastrado.")
+    if not codigo:
+        # limita os envios para ninguém encher a caixa de outra pessoa
+        contar_tentativa(("envio", ip))
+        contar_tentativa(("envio-para", caixa_de(email)))
+        correio.enviar_codigo(email, codigo_do_email(email))
+        return 202, {"validar": email}
+    chaves = [("codigo", ip), ("codigo-de", email)]
+    contar_tentativa(chaves[0])
+    # limite maior por e-mail, para um terceiro não travar o cadastro de alguém com poucos erros
+    contar_tentativa(chaves[1], MAX_ERROS_POR_EMAIL)
+    if not codigo_confere(email, str(codigo)):
+        raise Erro(400, "Código inválido ou vencido.")
+    for chave in chaves:
+        tentativa_certa(chave)
+    return None
+
+
 def cadastrar_cliente(c, d, ip):
     nome, email, senha = (
         str(d.get("nome", "")).strip(),
@@ -65,7 +113,7 @@ def cadastrar_cliente(c, d, ip):
         raise Erro(400, "Informe seu nome.")
     if len(tel) not in (10, 11):
         raise Erro(400, "Informe um telefone com DDD.")
-    if len(email) > 254 or not re.match(r"^\S+@\S+\.\S+$", email):
+    if len(email) > 254 or not EMAIL.match(email):
         raise Erro(400, "Informe um e-mail válido.")
     if len(senha) < 6:
         raise Erro(400, "A senha precisa de 6+ caracteres.")
@@ -76,6 +124,9 @@ def cadastrar_cliente(c, d, ip):
     )
     if not f:
         raise Erro(400, "Forma de pagamento inválida.")
+    pedir = validar_contato(c, email, d.get("codigo"), ip)
+    if pedir:
+        return pedir
     # Limita quem tenta descobrir quais telefones e e-mails já têm cadastro.
     chave = ("conta", ip)
     contar_tentativa(chave)
@@ -93,12 +144,14 @@ def cadastrar_cliente(c, d, ip):
         uid = um(
             c,
             """INSERT INTO tb_usuario (ds_email, ds_senha_hash, ds_salt, id_cliente,
-                       cd_login_movimentacao, ip_movimentacao) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
+                       cd_login_movimentacao, ip_movimentacao, dt_hr_validacao)
+                       VALUES (%s, %s, %s, %s, %s, %s, CASE WHEN %s THEN now() END) RETURNING id""",
             email,
             hash_senha(senha, salt),
             salt,
             cid,
             *quem,
+            correio.ligado(),
         )["id"]
     except errors.UniqueViolation as e:
         if e.diag.constraint_name == "uk_usuario_email":
@@ -133,13 +186,16 @@ def cadastrar_barbeiro(c, d, ip):
         str(d.get("senha", "")),
     )
     tel = re.sub(r"\D", "", str(d.get("telefone", "")))
-    if not nome or len(nome) > 120 or len(email) > 254 or not re.match(r"^\S+@\S+\.\S+$", email):
+    if not nome or len(nome) > 120 or len(email) > 254 or not EMAIL.match(email):
         raise Erro(400, "Informe nome e e-mail válidos.")
     if len(tel) not in (10, 11):
         raise Erro(400, "Informe um telefone com DDD.")
     if len(senha) < 6:
         raise Erro(400, "A senha precisa de 6+ caracteres.")
     ids = servicos_escolhidos(c, d.get("servicos"))
+    pedir = validar_contato(c, email, d.get("codigo"), ip)
+    if pedir:
+        return pedir
     salt, quem = secrets.token_hex(16), (email[:100], ip[:45])
     bid = um(
         c,
@@ -153,12 +209,14 @@ def cadastrar_barbeiro(c, d, ip):
         uid = um(
             c,
             """INSERT INTO tb_usuario (ds_email, ds_senha_hash, ds_salt, id_barbeiro,
-                       cd_login_movimentacao, ip_movimentacao) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
+                       cd_login_movimentacao, ip_movimentacao, dt_hr_validacao)
+                       VALUES (%s, %s, %s, %s, %s, %s, CASE WHEN %s THEN now() END) RETURNING id""",
             email,
             hash_senha(senha, salt),
             salt,
             bid,
             *quem,
+            correio.ligado(),
         )["id"]
     except errors.UniqueViolation:
         raise Erro(409, "E-mail já cadastrado.")

@@ -10,6 +10,7 @@ export const S = {
   tab: "ag",
   reg: false, // tela de login em modo cadastro
   faz: null, // serviços marcados no cadastro do barbeiro; null são todos
+  validar: null, // e-mail que recebeu o código de confirmação
   msg: "",
   done: null, // código do agendamento recém-feito
   servicos: [],
@@ -47,6 +48,7 @@ export const sair = () => {
   S.fp = {};
   S.reg = false;
   S.faz = null;
+  S.validar = null;
 };
 
 export const entrar = (conta) => {

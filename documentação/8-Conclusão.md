@@ -8,12 +8,12 @@ agenda do barbeiro, lista de espera e registro dos pagamentos, com os dados em P
 
 - O sistema ainda não foi usado pela barbearia, então os ganhos esperados não foram medidos.
 - O diagnóstico inicial precisa ser validado com o estabelecimento.
-- Não há validação de contato, recuperação de senha nem cobrança online.
+- O telefone não é validado, e não há recuperação de senha nem cobrança online.
 - O servidor roda localmente e sem HTTPS.
 
 ## Próximos passos
 
 - Validar o processo com a barbearia e testar o sistema com clientes.
-- Permitir que o barbeiro escolha os serviços e edite o expediente.
-- Confirmar e-mail ou telefone e recuperar a senha.
+- Permitir que o barbeiro altere os serviços e edite o expediente depois do cadastro.
+- Confirmar o telefone e recuperar a senha.
 - Publicar o sistema com HTTPS e gerar os gráficos dos indicadores com dados reais.

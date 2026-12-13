@@ -46,6 +46,7 @@ flowchart TD
     agendamentos --> horarios
     paineis --> horarios
     contas --> seguranca[seguranca.py]
+    contas --> correio[correio.py]
     web --> seguranca
     contas --> banco[banco.py]
     agendamentos --> banco

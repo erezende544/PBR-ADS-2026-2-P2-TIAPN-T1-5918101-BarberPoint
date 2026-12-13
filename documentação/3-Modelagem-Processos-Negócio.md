@@ -18,8 +18,8 @@ horário.
 
 ### Limites da solução
 
-- Não valida e-mail nem telefone.
-- O barbeiro não escolhe os serviços que presta nem edita o expediente pelas telas.
+- Valida o e-mail, por código, quando o envio está configurado; o telefone não é validado.
+- O barbeiro escolhe os serviços no cadastro, mas não muda depois nem edita o expediente pelas telas.
 - O pagamento é apenas registrado.
 
 Lembretes, lista de espera e controle dos pagamentos foram discutidos no levantamento, mas não estão no
