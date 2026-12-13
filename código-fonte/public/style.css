@@ -17,7 +17,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .ch{display:flex;flex-wrap:wrap;gap:8px}
 .m{color:var(--mu);font-size:13px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-input,select{min-height:44px;padding:8px 12px;border:1px solid #57536f;border-radius:6px;background:var(--bg)}
+input,select{font-size:16px;min-height:44px;padding:8px 12px;border:1px solid #57536f;border-radius:6px;background:var(--bg)}
 input{width:100%;margin:4px 0 12px}
 label{display:block;font-size:13px;font-weight:600}
 .brand{display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;cursor:pointer;font-weight:700;font-size:17px}
@@ -110,8 +110,13 @@ dt{color:var(--mu)}dd{font-weight:600;text-align:right}
 .done{max-width:460px}.code{font-size:30px;font-weight:700;letter-spacing:4px;margin:0}
 /* animações: só ao trocar de tela ou de passo */
 .in .words span{display:inline-block;animation:surgir .6s both;animation-delay:calc(var(--i)*70ms)}
-.in .body,.in .list,.in .stats,.in .auth .box,.in .hero p,.in .hero .ch{animation:entrar .4s ease-out both}
+.in .cards .card,.in .gr .b{animation:entrar .35s ease-out both;animation-delay:calc(var(--i)*35ms)}
+.in .list,.in .stats,.in .auth .box,.in .hero p,.in .hero .ch{animation:entrar .4s ease-out both}
 .in .hero p{animation-delay:.35s}.in .hero .ch{animation-delay:.45s}
+.visto{width:64px;height:64px;margin-bottom:12px;fill:none;stroke:var(--ok);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.visto circle,.visto path{stroke-dasharray:150;stroke-dashoffset:0}
+.in .visto circle,.in .visto path{animation:riscar .6s ease-out both}.in .visto path{animation-delay:.35s}
+@keyframes riscar{from{stroke-dashoffset:150}to{stroke-dashoffset:0}}
 @keyframes surgir{from{opacity:0;filter:blur(10px);transform:translateY(-14px)}to{opacity:1;filter:none;transform:none}}
 @keyframes entrar{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media (max-width:760px){
@@ -124,5 +129,8 @@ h1{font-size:26px}
 .two{grid-template-columns:1fr}
 .dt{grid-template-columns:repeat(4,1fr)}
 .cards{grid-template-columns:repeat(2,1fr);gap:10px}.art{height:72px}
-.steps li{font-size:11px}}
+.steps li{font-size:11px}
+.bar{gap:8px;padding:10px 12px}
+.bar>div:first-child{width:100%}.bar>div:first-child span{display:none}
+.bar .ch{width:100%;flex-wrap:nowrap}.bar .p{flex:1}}
 @media (prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}

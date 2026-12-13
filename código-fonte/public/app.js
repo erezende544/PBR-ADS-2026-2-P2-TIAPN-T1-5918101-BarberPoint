@@ -8,14 +8,14 @@ const R=v=>'R$ '+Number(v).toFixed(2).replace('.',',');
 const DAYS=[];for(let i=0;DAYS.length<7;i++){const d=new Date();d.setDate(d.getDate()+i);if(d.getDay())DAYS.push(iso(d))}
 const TODAY=iso(new Date()),TOM=iso(new Date(Date.now()+864e5));
 const LS={g:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const S={me:null,view:'home',step:1,force:false,tab:'ag',reg:false,msg:'',done:null,servicos:[],barbeiros:[],ocupados:[],fora:[],fp:{},mine:{},wl:{},agenda:null,bd:DAYS[0],
+const S={me:null,view:(LS.g('bp_c')||[]).length||(LS.g('bp_w')||[]).length?'g':'home',step:1,force:false,tab:'ag',reg:false,msg:'',done:null,servicos:[],barbeiros:[],ocupados:[],fora:[],fp:{},mine:{},wl:{},agenda:null,bd:DAYS[0],
 sel:{s:[],b:null,d:null,t:null,m:'Pix',cash:'',who:''},g:LS.g('bp_g')||{name:'',phone:''}};
 const $v=id=>document.getElementById(id).value.trim();
 const digits=s=>String(s).replace(/\D/g,'');
 const wa=(ph,m)=>`https://wa.me/55${digits(ph)}?text=${encodeURIComponent(m)}`;
 const names=a=>a.servicos.map(s=>s.nome).join(' + ');
 const past=(d,t)=>{const n=new Date();return d==TODAY&&t<=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')};
-const flash=m=>{S.msg=m;S.force=true;draw()};
+const flash=m=>{S.msg=m;S.force=true;draw();document.querySelector('.al.erro')?.scrollIntoView({block:'center'})};
 async function api(method,url,body){try{const r=await fetch('/api/'+url,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
 let d=null;try{d=await r.json()}catch(e){}return{ok:r.ok,status:r.status,d}}catch(e){return{ok:false,status:0,d:{erro:'Sem conexão com o servidor.'}}}}
 const A={};
@@ -105,7 +105,7 @@ function guest(){const mine=Object.values(S.mine).filter(Boolean),wl=Object.valu
 mine.filter(a=>['pendente','confirmado'].includes(a.status)&&(a.data==TODAY||a.data==TOM)).forEach(a=>top+=`<div class="al">Lembrete: ${a.data==TODAY?'hoje':'amanhã'} às ${a.hora} com ${E(a.barbeiro)} (${names(a)}).</div>`);
 wl.filter(w=>w.livre&&!past(w.data,w.hora)).forEach(w=>top+=`<div class="al"><span>Vaga liberada: ${fd(w.data)} às ${w.hora}.</span><button class="p s" onclick="A.take('${w.id}')">Reservar agora</button></div>`);
 let h;
-if(S.done)h=`<div class="box done">${head('Agendamento enviado','O barbeiro vai confirmar em breve.')}<p class="code">${S.done}</p><p class="m">Guarde este código para consultar ou cancelar.</p><button class="p" onclick="S.done=null;A.set('tab','me')">Ver meus agendamentos</button></div>`;
+if(S.done)h=`<div class="box done"><svg class="visto" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l8 8 15-17"/></svg>${head('Agendamento enviado','O barbeiro vai confirmar em breve.')}<p class="code">${S.done}</p><p class="m">Guarde este código para consultar ou cancelar.</p><button class="p" onclick="S.done=null;A.set('tab','me')">Ver meus agendamentos</button></div>`;
 else if(S.tab=='ag')h=wizard();
 else{h=head('Meus agendamentos','O status muda conforme o barbeiro avança.',`<button class="p" onclick="A.set('tab','ag')">Novo agendamento</button>`)+msg();
 h+=`<div class="box find"><label for="cd">Tem um código? Consulte aqui</label><div class="ch"><input id="cd" placeholder="Código de 8 caracteres" maxlength="8"><button class="b" onclick="A.find()">Consultar</button></div></div>`;
@@ -128,7 +128,15 @@ if(ag.espera.length)h+=`<h2>Lista de espera</h2><ul class="list">${ag.espera.map
 return shell(nav(true,"A.set('tab','ag')",'agenda','Agenda'),E(S.me.nome),`<button class="b s g" onclick="A.out()">Sair</button>`,h)}
 
 // Só troca o HTML quando muda: a atualização de 5 s não tira o foco nem repete as animações.
-let ultimo='',tela='';
+let ultimo='',tela='',numeros=[];
+const calmo=matchMedia('(prefers-reduced-motion: reduce)');
+// Conta do valor anterior até o novo, só nos números do barbeiro que mudaram.
+function contar(el,de,texto){const num=t=>parseFloat(String(t).replace(/[^\d,]/g,'').replace(',','.'))||0,a=num(de),b=num(texto),ini=performance.now();
+if(a==b||calmo.matches)return;
+const passo=agora=>{const p=Math.min(1,(agora-ini)/600),v=a+(b-a)*(1-(1-p)**3);el.textContent=p==1?texto:texto.startsWith('R$')?R(v):Math.round(v);if(p<1)requestAnimationFrame(passo)};
+requestAnimationFrame(passo)}
+// Um toque encerra a entrada, para o redesenho seguinte não animar de novo.
+addEventListener('click',()=>document.getElementById('app').classList.remove('in'),true);
 function draw(){const app=document.getElementById('app'),at=document.activeElement;
 if(/INPUT|SELECT/.test(at.tagName)&&!S.force)return;S.force=false;
 const h=S.me?barber():S.view=='home'?homeV():S.view=='login'?authV():guest();
@@ -136,11 +144,18 @@ if(h==ultimo)return;ultimo=h;
 const foco=at.getAttribute('onclick'),campos=[...app.querySelectorAll('input[id]')].map(i=>[i.id,i.value]);
 const chave=[!!S.me,S.view,S.tab,S.step,!!S.done,S.reg].join();
 app.innerHTML=h;
+app.querySelectorAll('.cards,.gr').forEach(g=>[...g.children].forEach((e,i)=>e.style.setProperty('--i',i)));
+const novos=[...app.querySelectorAll('.stat b')];
+const finais=novos.map(e=>e.textContent);
+novos.forEach((e,i)=>contar(e,numeros[i]||'0',finais[i]));
+numeros=finais;
 for(const [id,v] of campos){const i=document.getElementById(id);if(i&&!i.hasAttribute('value'))i.value=v}
 if(foco){const el=[...app.querySelectorAll('[onclick]')].find(e=>e.getAttribute('onclick')==foco);if(el)el.focus({preventScroll:true})}
 if(chave!=tela){tela=chave;app.classList.remove('in');void app.offsetWidth;app.classList.add('in');clearTimeout(draw.t);draw.t=setTimeout(()=>app.classList.remove('in'),900)}}
 // Brilho que acompanha o ponteiro nos cartões.
 addEventListener('pointermove',e=>{const c=e.target.closest&&e.target.closest('.card');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',e.clientX-r.left+'px');c.style.setProperty('--my',e.clientY-r.top+'px')});
+for(const k of ['book','wait','rw','take','find','cancel','act','login','regis','out']){const f=A[k];A[k]=(...a)=>{S.msg='';return f(...a)}}
+
 async function refresh(){if(S.me){const r=await api('GET','agenda?data='+S.bd);if(r.ok)S.agenda=r.d;else if(r.status==401){S.me=null}}
 else{const s=S.sel;if(s.b&&s.d){const r=await api('GET',`horarios?barbeiro=${s.b}&data=${s.d}`);if(r.ok){S.ocupados=r.d.ocupados;S.fora=r.d.fora}}
 for(const c of LS.g('bp_c')||[]){const r=await api('GET','agendamentos/'+c);S.mine[c]=r.ok?r.d:null}
