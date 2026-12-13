@@ -2,15 +2,15 @@
 
 ## 5.1. Divisão de Papéis
 
-A preencher pelo grupo.
+Participação registrada nos materiais do projeto.
 
-| Integrante | Papel |
+| Integrante | Participação |
 |---|---|
-| Eduardo Rezende Machado | a preencher |
-| Gabriel Silva Cardoso | a preencher |
-| Heberth Augusto de Sousa | a preencher |
-| Marcos Filipe Dutra de Oliveira | a preencher |
-| Ramon Alves Teixeira | a preencher |
+| Eduardo Rezende Machado | modelagem dos processos, banco de dados, aplicação e documentação |
+| Gabriel Silva Cardoso | modelagem dos processos, apresentação e revisão do README |
+| Heberth Augusto de Sousa | modelagem dos processos |
+| Marcos Filipe Dutra de Oliveira | modelagem dos processos |
+| Ramon Alves Teixeira | modelagem dos processos |
 
 ## 5.2. Quadro de tarefas
 
@@ -22,8 +22,6 @@ A preencher pelo grupo.
 | Aplicação web com PostgreSQL | Concluída, em revisão no pull request |
 | Documentação | Em revisão no pull request |
 | Vídeo de demonstração | Pendente |
-
-Os responsáveis e os prazos de cada entrega devem ser registrados pelo grupo.
 
 ## 5.3. Registro do repositório
 
