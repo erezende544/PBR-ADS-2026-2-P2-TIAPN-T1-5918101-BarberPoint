@@ -5,7 +5,9 @@ import getpass, secrets, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from server import DATABASE_URL, conectar, hash_senha, um
+from api.banco import conectar, um
+from api.config import DATABASE_URL
+from api.seguranca import hash_senha
 
 if not DATABASE_URL:
     sys.exit("Defina DATABASE_URL (variável de ambiente ou arquivo .env).")
