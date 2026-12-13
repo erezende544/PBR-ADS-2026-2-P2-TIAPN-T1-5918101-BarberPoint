@@ -30,5 +30,9 @@ export const PASSOS = [
   ["Serviços", "O que vamos fazer?", "Pode escolher mais de um serviço."],
   ["Barbeiro", "Quem vai te atender?", ""],
   ["Data e horário", "Escolha o dia e a hora", ""],
-  ["Confirmar", "Confirmar agendamento", "Revise os dados e escolha como vai pagar."],
+  [
+    "Confirmar",
+    "Confirmar agendamento",
+    "Revise os dados e escolha como vai pagar.",
+  ],
 ];

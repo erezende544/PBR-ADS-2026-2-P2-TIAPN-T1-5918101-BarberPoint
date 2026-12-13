@@ -44,7 +44,8 @@ export const jaPassou = (d, t) => {
   return d < HOJE || (d == HOJE && t <= hora);
 };
 
-export const nomesDosServicos = (a) => a.servicos.map((s) => s.nome).join(" + ");
+export const nomesDosServicos = (a) =>
+  a.servicos.map((s) => s.nome).join(" + ");
 
 export const aberto = (a) =>
   ["pendente", "confirmado"].includes(a.status) && !jaPassou(a.data, a.hora);

@@ -102,7 +102,10 @@ export function telaBarbeiro() {
     numero(reais(rs.liquido), "a receber (líquido)", "dest"),
   ];
   let h =
-    cabecalho(dia.charAt(0).toUpperCase() + dia.slice(1), "Atendimentos do dia.") +
+    cabecalho(
+      dia.charAt(0).toUpperCase() + dia.slice(1),
+      "Atendimentos do dia.",
+    ) +
     mensagem() +
     `<div class="dt">${dias.join("")}</div>
 <div class="stats">${numeros.join("")}</div>`;

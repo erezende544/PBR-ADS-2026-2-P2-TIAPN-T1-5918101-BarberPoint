@@ -67,8 +67,11 @@ function meusAgendamentos() {
   const { agendamentos, espera } = S.meus;
   const novo = `<button class="p" onclick="A.set('tab','ag')">Novo agendamento</button>`;
   let h =
-    cabecalho("Meus agendamentos", "O status muda conforme o barbeiro avança.", novo) +
-    mensagem();
+    cabecalho(
+      "Meus agendamentos",
+      "O status muda conforme o barbeiro avança.",
+      novo,
+    ) + mensagem();
   const recentes = [...agendamentos].sort((a, b) =>
     (b.data + b.hora).localeCompare(a.data + a.hora),
   );
@@ -97,7 +100,13 @@ export function telaCliente() {
     .sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
   const abas =
     aba(ativa("ag"), "A.aba('ag')", "agenda", "Agendar") +
-    aba(ativa("me"), "A.aba('me')", "lista", "Meus agendamentos", abertos.length);
+    aba(
+      ativa("me"),
+      "A.aba('me')",
+      "lista",
+      "Meus agendamentos",
+      abertos.length,
+    );
   const destaque = proximo(
     "Próximo horário",
     abertos[0],
