@@ -6,7 +6,7 @@ const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const fd=i=>new Date(i+'T12:00').toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'});
 const R=v=>'R$ '+Number(v).toFixed(2).replace('.',',');
 const DAYS=[];for(let i=0;DAYS.length<7;i++){const d=new Date();d.setDate(d.getDate()+i);if(d.getDay())DAYS.push(iso(d))}
-const TODAY=iso(new Date()),TOM=iso(new Date(Date.now()+864e5));
+const TODAY=iso(new Date()),TOM=iso(new Date(Date.now()+864e5)),ATE=iso(new Date(Date.now()+365*864e5));
 const S={me:null,view:'home',quem:'cliente',step:1,force:false,tab:'ag',reg:false,msg:'',done:null,servicos:[],barbeiros:[],ocupados:[],fora:[],fp:{},meus:{agendamentos:[],espera:[]},agenda:null,bd:DAYS[0],sel:null};
 const novaSel=()=>({s:[],b:null,d:null,t:null,m:S.me&&S.me.forma||'Pix',cash:'',who:''});
 S.sel=novaSel();
@@ -21,9 +21,10 @@ const r=d.slice(2),c=d.length>10?5:4;return `(${d.slice(0,2)}) ${r.length>c?r.sl
 addEventListener('beforeinput',e=>{if(e.target.type=='tel')e.target.dataset.antes=digits(e.target.value)});
 addEventListener('input',e=>{const i=e.target;if(i.type!='tel')return;let v=i.value,n=digits(v.slice(0,i.selectionStart)).length;
 // Digitar além do 11º número não muda nada; colar com +55 passa direto para o formatador.
-if(e.inputType=='insertText'&&digits(v).length>11){v=i.dataset.antes;n=Math.min(n,11)}
+if(e.inputType=='insertText'&&e.data.length==1&&digits(v).length>11){v=i.dataset.antes;n=Math.min(n,11)}
 // Apagar só a pontuação não faria nada: apaga também o dígito anterior a ela.
 if(e.inputType=='deleteContentBackward'&&n&&digits(v)==i.dataset.antes){const d=digits(v);v=d.slice(0,n-1)+d.slice(n);n--}
+if(e.inputType=='deleteContentForward'&&digits(v)==i.dataset.antes){const d=digits(v);v=d.slice(0,n)+d.slice(n+1)}
 i.value=fone(v);let p=0;for(let k=0;p<i.value.length&&k<n;p++)if(/\d/.test(i.value[p]))k++;i.setSelectionRange(p,p)});
 const wa=(ph,m)=>`https://wa.me/55${digits(ph)}?text=${encodeURIComponent(m)}`;
 const names=a=>a.servicos.map(s=>s.nome).join(' + ');
@@ -37,7 +38,7 @@ A.step=n=>{S.step=n;S.msg='';S.force=true;draw();scrollTo(0,0);refresh()};
 A.acesso=q=>{S.quem=q;S.reg=false;A.set('view','login')};
 A.cash=v=>{S.sel.cash=v};
 // Enquanto se digita o ano o campo passa por 0002, 0020...: esses são ignorados.
-A.data=v=>{if(!v||v<'2000')return;if(v<TODAY)return flash('Escolha uma data de hoje em diante.');A.tg('d',v)};
+A.data=v=>{if(!v||v<'2000'||v==S.sel.d)return;if(!/^\d{4}-/.test(v)||v<TODAY||v>ATE)return flash('Escolha uma data entre hoje e um ano à frente.');A.tg('d',v)};
 A.olho=b=>{const i=b.previousElementSibling,ver=i.type=='password';i.type=ver?'text':'password';b.setAttribute('aria-pressed',ver);b.setAttribute('aria-label',ver?'Ocultar senha':'Mostrar senha')};
 A.who=v=>{S.sel.who=v};
 A.fp=(c,v)=>{S.fp[c]=v};
@@ -84,7 +85,7 @@ const head=(t,p,extra)=>`<div class="head"><div><h1>${t}</h1>${p?`<p>${p}</p>`:'
 const nav=(on,fn,ic,txt,n)=>`<button class="nav ${on?'on':''}" ${on?'aria-current="page"':''} onclick="${fn}">${icon(ic)}<span>${txt}</span>${n?`<em>${n}</em>`:''}</button>`;
 const aberto=a=>['pendente','confirmado'].includes(a.status)&&!past(a.data,a.hora);
 const prox=(titulo,a,linha,vazio)=>`<div class="prox"><span>${titulo}</span>${a?`<strong>${fd(a.data)} · ${a.hora}</strong><small>${linha(a)}</small>`:`<small>${vazio}</small>`}</div>`;
-const shell=(menu,user,out,content,extra)=>`<div class="shell"><aside>${brand}<nav aria-label="Principal">${menu}</nav>${extra}<div class="who"><i aria-hidden="true">${user.charAt(0)}</i><b>${user}</b>${out}</div></aside><main>${content}</main></div>`;
+const shell=(menu,user,out,content,extra)=>`<div class="shell"><header class="topo">${brand}${extra}<div class="who"><i aria-hidden="true">${E([...S.me.nome][0])}</i><b>${user}</b>${out}</div></header><main>${content}</main>${menu?`<nav class="tabs" aria-label="Principal">${menu}</nav>`:''}</div>`;
 
 function homeV(){const words='Agende seu corte sem trocar mensagens'.split(' ').map((w,i)=>`<span style="--i:${i}">${w}</span>`).join(' ');
 return `<div class="land"><header>${brand}<button class="b" onclick="A.acesso('barbeiro')">Entrar como barbeiro</button></header><main class="hero">
@@ -116,7 +117,7 @@ if(n==1)h+=`<div class="cards">${S.servicos.map(v=>{const [ic,desc]=SERV[v.nome]
 `<span class="art a-${ic}">${icon(ic)}</span><i class="check"></i><strong>${E(v.nome)}</strong><small>${desc}</small><em>${R(v.preco)}</em>`,false,'card')}).join('')}</div>`;
 if(n==2)h+=`<div class="cards">${S.barbeiros.map(b=>chip(s.b==b.id,`A.tg('b',${b.id})`,`<span class="ava" aria-hidden="true">${E(b.nome.charAt(0))}</span><strong>${E(b.nome)}</strong>`,false,'card person')).join('')}</div>`;
 if(n==3){const outra=s.d&&!DAYS.includes(s.d),fechado=s.d&&SL.every(t=>S.fora.includes(t));
-h+=`<div class="dt">${DAYS.map(d=>chip(s.d==d,`A.tg('d','${d}')`,dayTxt(d))).join('')}<label class="outra ${outra?'on':''}"><span>Outra data</span><input type="date" id="dia" min="${TODAY}" value="${outra?s.d:''}" onchange="A.data(this.value)"></label></div>`;
+h+=`<div class="dt">${DAYS.map(d=>chip(s.d==d,`A.tg('d','${d}')`,dayTxt(d))).join('')}<label class="outra ${outra?'on':''}"><span>Outra data</span><input type="date" id="dia" min="${TODAY}" max="${ATE}" value="${outra?s.d:''}" onpointerdown="delete this.dataset.tecla" onkeydown="if(event.key=='Enter')A.data(this.value);else this.dataset.tecla=1" onchange="if(!this.dataset.tecla)A.data(this.value)" onblur="const v=this.value;if(this.dataset.tecla)setTimeout(()=>A.data(v),150)"></label></div>`;
 h+=s.d?`<div class="gr">${SL.map(t=>past(s.d,t)||S.fora.includes(t)?`<button class="b off" disabled>${t}</button>`:chip(s.t==t,`A.tg('t','${t}')`,t+(S.ocupados.includes(t)?'<span class="sr"> ocupado</span>':''),S.ocupados.includes(t))).join('')}</div>
 <ul class="legenda"><li><i class="b"></i>Livre</li><li><i class="b on"></i>Escolhido</li><li><i class="b x">00</i>Ocupado (toque para a lista de espera)</li><li><i class="b off"></i>Indisponível</li></ul>${fechado?'<p class="m">Sem expediente neste dia.</p>':''}`:'<p class="m">Escolha um dia para ver os horários.</p>'}
 if(n==4)h+=`<div class="two"><dl class="box"><div><dt>Serviços</dt><dd>${servNames()}</dd></div><div><dt>Barbeiro</dt><dd>${E(barb())}</dd></div><div><dt>Quando</dt><dd>${s.d?fd(s.d):''} · ${s.t||''}</dd></div><div><dt>Total</dt><dd>${R(total())}</dd></div></dl>
@@ -157,7 +158,7 @@ ${['pendente','confirmado'].includes(a.status)?`<a class="b s" href="${wa(a.tele
 if(ag.espera.length)h+=`<h2>Lista de espera</h2><ul class="list">${ag.espera.map(w=>`<li class="row"><time>${w.hora}</time><div class="main"><b>${names(w)}</b><span>${E(w.cliente)} · ${fone(w.telefone)}</span></div>${tag(w.livre?'vaga livre':'ocupado',w.livre?'Vaga livre':'Ocupado')}
 <div class="ch">${w.livre?`<button class="p s" onclick="A.take('${w.id}')">Reservar para ele(a)</button>`:''}<a class="b s" href="${wa(w.telefone,`Olá ${w.cliente}! Vagou o horário de ${fd(w.data)} às ${w.hora} na Barber Point. Quer confirmar?`)}" target="_blank" rel="noopener">Chamar no WhatsApp</a></div></li>`).join('')}</ul>`;
 const abertos=ag.agendamentos.filter(aberto);
-return shell(nav(true,"A.set('tab','ag')",'agenda','Agenda',ag.agendamentos.filter(a=>a.status=='pendente').length),E(S.me.nome),`<button class="b s g" onclick="A.out()">Sair</button>`,h,
+return shell('',E(S.me.nome),`<button class="b s g" onclick="A.out()">Sair</button>`,h,
 prox(S.bd==TODAY?'Próximo hoje':'Próximo no dia',abertos[0],a=>`${E(a.cliente)} · ${names(a)}`,'Ninguém na agenda.'))}
 
 // Só troca o HTML quando muda: a atualização de 5 s não tira o foco nem repete as animações.
